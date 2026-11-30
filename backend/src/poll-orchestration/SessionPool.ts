@@ -24,12 +24,19 @@ import { setSessionPoolStatusGetter } from './sessionPoolStatus.js';
 
 const SLOT_WAIT_MS = 200;
 const GATEWAY_QUEUE_POLL_MS = 200;
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
+import { playerSinceTimestamp, pollWindowMs, RollingIdSet } from '../poller/playerSinceWindow.js';
 const SESSION_QUEUE_SAMPLE_MS = 1000;
+/** Pause balayage : vérification toutes les 5 s. */
+const HOLD_CHECK_MS = 5_000;
 
 export function maxGatewayQueueBeforeSession(): number {
   const parsed = Number.parseInt(process.env.MAX_GATEWAY_QUEUE ?? '10', 10);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : 10;
+}
+
+/** File gateway globale à toutes les régions : seuil d'un pool = base × nombre de voies. */
+export function laneGatewayQueueThreshold(lanes: number, base: number = maxGatewayQueueBeforeSession()): number {
+  return base * Math.max(1, lanes);
 }
 
 function sleep(ms: number): Promise<void> {
@@ -44,6 +51,10 @@ export interface SessionPoolConfig {
   maxConcurrentSessions: number;
   batchSize: number;
   pollConfig: Partial<PollConfig>;
+  /** Vrai = aucune nouvelle session (ex. balayage des rangs en cours). */
+  holdNewSessions?: () => boolean;
+  /** Seuil de file gateway avant une nouvelle session (défaut : MAX_GATEWAY_QUEUE). */
+  gatewayQueueThreshold?: number;
 }
 
 export interface SessionPoolStatus {
@@ -71,8 +82,9 @@ export class SessionPool {
   private totalSessionsLaunched = 0;
   private totalSessionsCompleted = 0;
   private heartbeatTimer: NodeJS.Timeout | null = null;
-  private sharedProcessedMatchIds = new Set<string>();
+  private sharedProcessedMatchIds = new RollingIdSet();
   private sharedMatchIdsLastReset = Date.now();
+  private held = false;
 
   constructor(
     private readonly playerQueue: PlayerQueue,
@@ -152,18 +164,19 @@ export class SessionPool {
 
   private resetSharedMatchIdsIfNeeded(): void {
     const now = Date.now();
-    if (now - this.sharedMatchIdsLastReset <= MS_PER_DAY) {
+    if (now - this.sharedMatchIdsLastReset <= pollWindowMs()) {
       return;
     }
     const previousSize = this.sharedProcessedMatchIds.size;
-    this.sharedProcessedMatchIds = new Set<string>();
+    // Rotation : la génération sortante reste connue 48 h de plus (jamais re-requêtée dans la fenêtre).
+    this.sharedProcessedMatchIds.rotate();
     this.sharedMatchIdsLastReset = now;
     orchestrationLogger.info(
       {
         component: 'SessionPool',
         event: 'shared_match_ids_reset',
         previousSize,
-        reason: '24h TTL expired',
+        reason: '48h rotation',
       },
       'shared processed match ids reset',
     );
@@ -195,6 +208,19 @@ export class SessionPool {
   }
 
   private async loopIteration(): Promise<void> {
+    const hold = this.config.holdNewSessions?.() ?? false;
+    if (hold !== this.held) {
+      this.held = hold;
+      orchestrationLogger.info(
+        { component: 'SessionPool', activeSessions: this.activeSessions.size },
+        hold ? 'new sessions on hold (league sweep running)' : 'new sessions resumed (league sweep done)',
+      );
+    }
+    if (hold) {
+      await sleep(HOLD_CHECK_MS);
+      return;
+    }
+
     const params = this.tuner.compute({
       gatewayStatus: this.gateway.getStatus(),
       queueDepth: (await this.backpressure.getDepth()).total,
@@ -244,7 +270,7 @@ export class SessionPool {
       }
     }
 
-    const gatewayQueueThreshold = maxGatewayQueueBeforeSession();
+    const gatewayQueueThreshold = this.config.gatewayQueueThreshold ?? maxGatewayQueueBeforeSession();
     const gatewayQueueSize = this.gateway.getStatus().queue.size;
     if (gatewayQueueSize > gatewayQueueThreshold) {
       orchestrationLogger.debug(
@@ -277,9 +303,11 @@ export class SessionPool {
     };
     assertPollConfigFiltersWired(pollConfig, orchestrationLogger);
 
+    const nowMs = Date.now();
     const pollerPlayers: Player[] = players.map((p) => ({
       puuid: p.puuid,
       platform: toPlatform(p.region),
+      sinceTimestamp: playerSinceTimestamp(resolved.sinceTimestamp, p.lastPolledAt ?? null, nowMs),
     }));
 
     this.dbConsumer?.resetSessionState();
@@ -290,7 +318,7 @@ export class SessionPool {
     const sessionStartedAt = Date.now();
     this.totalSessionsLaunched += 1;
 
-    const gatewayQueueThresholdForSession = maxGatewayQueueBeforeSession();
+    const gatewayQueueThresholdForSession = this.config.gatewayQueueThreshold ?? maxGatewayQueueBeforeSession();
     let peakGatewayQueue = this.gateway.getStatus().queue.size;
     const queueSampler = setInterval(() => {
       peakGatewayQueue = Math.max(peakGatewayQueue, this.gateway.getStatus().queue.size);

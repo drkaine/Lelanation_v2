@@ -33,6 +33,21 @@ import {
 import { getBuildEngagement } from '../services/BuildEngagementService.js'
 import { getAdminBuildEngagementRecap } from '../services/AdminBuildEngagementService.js'
 import { readBalanceRules, writeBalanceRules } from '../services/BalanceRulesService.js'
+import { pollerSettingsView, updatePollerSettings } from '../services/PollerSettingsAdminService.js'
+import { pollerSettingsFile } from '../poller/pollerSettings.js'
+import { loadOtpSettings, otpSettingsFile, updateOtpSettings } from '../services/OtpSettingsService.js'
+import {
+  loadTierDistribution,
+  tierDistributionFile,
+  updateTierDistribution,
+} from '../services/TierDistributionService.js'
+import { clearTierListCache } from '../services/TierListService.js'
+import { getStatsLimits, updateStatsLimits } from '../services/StatsLimitsService.js'
+import { getAdminLimits, updateAdminLimits } from '../services/AdminLimitsService.js'
+import { resetRegionCompareCache } from '../services/StatsRegionCompareService.js'
+import { resetOtpCompareCache } from '../services/StatsOtpCompareService.js'
+import { statsRedisCacheDelNamespace } from '../services/statsRedisCache.js'
+import { allowedPollerPlatforms } from '../poller/utils/pollerScope.js'
 import { getAdminDataCollectStats } from '../services/AdminDataCollectService.js'
 import { getAdminPollerRegions } from '../services/AdminPollerRegionsService.js'
 import { getAdminCollectTimeseries } from '../services/AdminCollectTimeseriesService.js'
@@ -46,7 +61,7 @@ import {
   readPollerProcessLogTail,
 } from '../services/PollerMetricsAdminService.js'
 import { resolveRiotApiKey, riotGateway } from '../services/RiotGateway.js'
-import { requireAdmin } from '../utils/adminAuth.js'
+import { requireAdminOrGestion } from '../utils/adminAuth.js'
 import { addChannelToConfig, channelSyncStatus, type YouTubeChannelsConfig } from '../services/youtubeChannels.js'
 export type { AdminDataCollectStats } from '../services/AdminDataCollectService.js'
 
@@ -79,7 +94,7 @@ function maskKey(key: string): string {
   return key.slice(0, 4) + '…' + key.slice(-4)
 }
 
-router.use(...requireAdmin)
+router.use(...requireAdminOrGestion)
 
 router.get('/me', (_req, res) => {
   return res.json({ ok: true })
@@ -235,6 +250,98 @@ router.put('/balance-rules', async (req, res) => {
       return res.status(500).json({ error: saved.error ?? 'Unable to save balance rules' })
     }
     return res.json({ success: true, rules: saved.data })
+  } catch (err) {
+    return res.status(500).json({ error: err instanceof Error ? err.message : String(err) })
+  }
+})
+
+// Page Gestion > Data : régions et répartition par division du poller.
+// PUT = en attente ; appliqué à 00 h par cron/pollerSettingsSwitch.ts.
+const pollerFallbackPlatforms = () => allowedPollerPlatforms(process.env.POLLER_PLATFORMS)
+
+router.get('/poller-settings', (_req, res) => {
+  try {
+    return res.json(pollerSettingsView(pollerSettingsFile(), pollerFallbackPlatforms()))
+  } catch (err) {
+    return res.status(500).json({ error: err instanceof Error ? err.message : String(err) })
+  }
+})
+
+router.put('/poller-settings', (req, res) => {
+  try {
+    const saved = updatePollerSettings(pollerSettingsFile(), req.body)
+    if (!saved.ok) return res.status(400).json({ error: 'Invalid poller settings' })
+    return res.json({ success: true, settings: saved.settings })
+  } catch (err) {
+    return res.status(500).json({ error: err instanceof Error ? err.message : String(err) })
+  }
+})
+
+// Page Gestion > OTP : seuil OTP. Pris en compte au recalcul nocturne (cron/otpRecompute.ts).
+router.get('/otp-settings', (_req, res) => {
+  try {
+    return res.json({ settings: loadOtpSettings(otpSettingsFile()) })
+  } catch (err) {
+    return res.status(500).json({ error: err instanceof Error ? err.message : String(err) })
+  }
+})
+
+router.put('/otp-settings', (req, res) => {
+  try {
+    const saved = updateOtpSettings(otpSettingsFile(), req.body)
+    if (!saved.ok) return res.status(400).json({ error: 'Invalid OTP settings' })
+    return res.json({ success: true, settings: saved.settings })
+  } catch (err) {
+    return res.status(500).json({ error: err instanceof Error ? err.message : String(err) })
+  }
+})
+
+// Page Gestion > Stats : répartition des tiers de la tier list. Appliquée tout de suite (caches vidés).
+router.get('/tier-distribution', (_req, res) => {
+  try {
+    return res.json({ settings: loadTierDistribution(tierDistributionFile()) })
+  } catch (err) {
+    return res.status(500).json({ error: err instanceof Error ? err.message : String(err) })
+  }
+})
+
+router.put('/tier-distribution', async (req, res) => {
+  try {
+    const saved = updateTierDistribution(tierDistributionFile(), req.body)
+    if (!saved.ok) return res.status(400).json({ error: 'Invalid tier distribution' })
+    clearTierListCache()
+    await statsRedisCacheDelNamespace('tier-list')
+    return res.json({ success: true, settings: saved.settings })
+  } catch (err) {
+    return res.status(500).json({ error: err instanceof Error ? err.message : String(err) })
+  }
+})
+
+// Page Gestion > Stats : seuils des statistiques (admin + lelariva). Caches des stats vidés.
+router.get('/stats-limits', (_req, res) => res.json({ settings: getStatsLimits() }))
+
+router.put('/stats-limits', async (req, res) => {
+  try {
+    const saved = updateStatsLimits(req.body)
+    if (!saved.ok) return res.status(400).json({ error: 'Invalid stats limits' })
+    clearTierListCache()
+    resetRegionCompareCache()
+    resetOtpCompareCache()
+    await statsRedisCacheDelNamespace('tier-list')
+    return res.json({ success: true, settings: saved.settings })
+  } catch (err) {
+    return res.status(500).json({ error: err instanceof Error ? err.message : String(err) })
+  }
+})
+
+// Admin seulement (hors GESTION_PATHS) : votes, cadence du poller, fenêtres et rétentions. Relu par le poller sous 5 s.
+router.get('/admin-limits', (_req, res) => res.json({ settings: getAdminLimits() }))
+
+router.put('/admin-limits', (req, res) => {
+  try {
+    const saved = updateAdminLimits(req.body)
+    if (!saved.ok) return res.status(400).json({ error: 'Invalid admin limits' })
+    return res.json({ success: true, settings: saved.settings })
   } catch (err) {
     return res.status(500).json({ error: err instanceof Error ? err.message : String(err) })
   }

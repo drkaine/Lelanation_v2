@@ -1,3 +1,4 @@
+import { gamesPerDayAfterPoll } from './pollYield.js';
 import { sql } from '../db/client.js';
 import { insertRankHistory } from '../db/queries/ranks.js';
 import { ingestionQueue } from '../queues/index.js';
@@ -13,6 +14,7 @@ import type { MatchDto, MatchTimelineDto } from '../riot/types.js';
 import type { ParticipantDiscovery } from './ParticipantDiscovery.js';
 import type { PlayerDiscovery } from './PlayerDiscovery.js';
 import { extractPatchFromMatch } from './matchPatch.js';
+import { sweepDay } from './leagueSweep.js';
 import type { PollerDbConsumerConfig } from './types.js';
 import { timedDbOp } from '../observability/poller-metrics/timedDbOp.js';
 import type { IngestionRankSource } from '../observability/poller-metrics/types.js';
@@ -34,6 +36,8 @@ export class PollerDbConsumer {
   private readonly rankEntriesCache = new Map<string, LeagueEntryDto[]>();
   private readonly pendingMatches = new Map<string, PendingMatch>();
   private attached = false;
+  /** Écritures lancées par les handlers, suivies pour l'arrêt propre (drain avant sql.end). */
+  private readonly inFlight = new Set<Promise<void>>();
 
   constructor(
     private readonly participantDiscovery: ParticipantDiscovery,
@@ -45,12 +49,32 @@ export class PollerDbConsumer {
   subscribe(): void {
     if (this.attached) return;
     this.attached = true;
-    this.eventBus.on('player:rank', (event) => void this.onPlayerRank(event));
-    this.eventBus.on('participant:rank', (event) => void this.onParticipantRank(event));
-    this.eventBus.on('match:data', (event) => void this.onMatchData(event));
-    this.eventBus.on('player:complete', (event) => void this.onPlayerComplete(event));
-    this.eventBus.on('session:complete', (event) => void this.onSessionComplete(event));
-    this.eventBus.on('poller:error', (event) => void this.onPollerError(event));
+    this.eventBus.on('player:rank', (event) => this.track(this.onPlayerRank(event)));
+    this.eventBus.on('participant:rank', (event) => this.track(this.onParticipantRank(event)));
+    this.eventBus.on('match:data', (event) => this.track(this.onMatchData(event)));
+    this.eventBus.on('player:complete', (event) => this.track(this.onPlayerComplete(event)));
+    this.eventBus.on('session:complete', (event) => this.track(this.onSessionComplete(event)));
+    this.eventBus.on('poller:error', (event) => this.onPollerError(event));
+  }
+
+  private track(work: Promise<void>): void {
+    this.inFlight.add(work);
+    void work.finally(() => this.inFlight.delete(work));
+  }
+
+  /** Attend les écritures en vol, au plus `timeoutMs`. true si tout est fini à temps. */
+  async drain(timeoutMs: number): Promise<boolean> {
+    if (this.inFlight.size === 0) return true;
+    let timer: NodeJS.Timeout | undefined;
+    const timeout = new Promise<false>((resolve) => {
+      timer = setTimeout(() => resolve(false), timeoutMs);
+    });
+    const all = Promise.allSettled([...this.inFlight]).then(() => true);
+    try {
+      return await Promise.race([all, timeout]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   unsubscribe(): void {
@@ -191,7 +215,7 @@ export class PollerDbConsumer {
           rank_tier
         FROM player_rank_history
         WHERE puuid = ANY(${sql.array(puuids, 25)})
-          AND date = CURRENT_DATE
+          AND date = ${sweepDay(new Date())}::date
           AND rank_tier IS NOT NULL
           AND rank_tier <> 'UNRANKED'
         ORDER BY puuid, date DESC
@@ -365,7 +389,7 @@ export class PollerDbConsumer {
 
   private async onPlayerComplete(event: PollerEvents['player:complete']): Promise<void> {
     try {
-      await this.playerDiscovery.updateLastSeen(event.player.puuid);
+      await this.playerDiscovery.updateLastSeen(event.player.puuid, gamesPerDayAfterPoll(event, Date.now()));
 
       orchestrationLogger.info(
         {

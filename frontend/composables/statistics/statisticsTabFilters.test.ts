@@ -24,6 +24,15 @@ describe('statisticsTabFilterFlags', () => {
     })
   })
 
+  it('teamMisc: rang du panneau filtres (filtré côté client), rôle dans l’onglet', () => {
+    expect(statisticsTabFilterFlags('teamMisc')).toEqual({
+      division: true,
+      role: false,
+      otp: false,
+      championSearch: false,
+    })
+  })
+
   it('bans: no otp', () => {
     expect(statisticsTabFilterFlags('bans').otp).toBe(false)
     expect(statisticsTabFilterFlags('bans').role).toBe(true)
@@ -33,6 +42,24 @@ describe('statisticsTabFilterFlags', () => {
     expect(statisticsTabFilterFlags('overview').championSearch).toBe(false)
     expect(statisticsTabFilterFlags('team').championSearch).toBe(false)
     expect(statisticsTabFilterFlags('championTable').championSearch).toBe(true)
+  })
+
+  it('regions: toutes régions, aucun filtre cohorte ni recherche', () => {
+    expect(statisticsTabFilterFlags('regions')).toEqual({
+      division: false,
+      role: false,
+      otp: false,
+      championSearch: false,
+    })
+  })
+
+  it('otpCompare: OTP vs autres, aucun filtre cohorte ni recherche', () => {
+    expect(statisticsTabFilterFlags('otpCompare')).toEqual({
+      division: false,
+      role: false,
+      otp: false,
+      championSearch: false,
+    })
   })
 
   it('patchNotes: champion/item search, no cohort filter', () => {

@@ -147,6 +147,8 @@
           </button>
         </div>
         <div class="flex min-h-0 flex-1 flex-col overflow-y-auto p-2 lg:flex-none">
+          <StatisticsRegionFilter v-if="displayedActiveTab !== 'regions'" />
+          <StatisticsOtpPlayersFilter v-if="displayedActiveTab !== 'otpCompare'" />
           <div
             v-if="statisticsTabFilterFlags(displayedActiveTab).championSearch"
             :class="[
@@ -266,6 +268,8 @@
               v-if="
                 displayedActiveTab !== 'balance' &&
                 displayedActiveTab !== 'surrender' &&
+                displayedActiveTab !== 'regions' &&
+                displayedActiveTab !== 'otpCompare' &&
                 displayedActiveTab !== 'patchNotes' &&
                 displayedActiveTab !== 'misc'
               "
@@ -427,6 +431,9 @@
               v-if="
                 displayedActiveTab !== 'objectives' &&
                 displayedActiveTab !== 'surrender' &&
+                displayedActiveTab !== 'teamMisc' &&
+                displayedActiveTab !== 'regions' &&
+                displayedActiveTab !== 'otpCompare' &&
                 displayedActiveTab !== 'patchNotes' &&
                 displayedActiveTab !== 'misc'
               "
@@ -573,6 +580,9 @@
                 displayedActiveTab !== 'bans' &&
                 displayedActiveTab !== 'objectives' &&
                 displayedActiveTab !== 'surrender' &&
+                displayedActiveTab !== 'teamMisc' &&
+                displayedActiveTab !== 'regions' &&
+                displayedActiveTab !== 'otpCompare' &&
                 displayedActiveTab !== 'patchNotes' &&
                 displayedActiveTab !== 'misc'
               "
@@ -741,6 +751,15 @@
               <div v-else-if="displayedActiveTab === 'surrender'" class="space-y-6">
                 <StatisticsSurrenderTab />
               </div>
+              <div v-else-if="displayedActiveTab === 'teamMisc'" class="space-y-6">
+                <StatisticsTeamMiscTab />
+              </div>
+              <div v-else-if="displayedActiveTab === 'regions'" class="space-y-6">
+                <StatisticsRegionCompareTab />
+              </div>
+              <div v-else-if="displayedActiveTab === 'otpCompare'" class="space-y-6">
+                <StatisticsOtpCompareTab />
+              </div>
               <div v-else-if="displayedActiveTab === 'infos'">
                 <StatisticsInfosTab />
               </div>
@@ -840,6 +859,9 @@ import { useI18n } from 'vue-i18n'
 import StatisticsSectionsHeader from '~/components/statistics/StatisticsSectionsHeader.vue'
 import { statisticsFiltersSheetPanelClass } from '~/composables/useStatisticsFiltersSheetMode'
 import { statsFetch } from '~/utils/statsFetch'
+import type { TeamMiscData } from '~/utils/statistics/teamMiscTable'
+import { parseRegionCompare, type RegionCompareData } from '~/utils/statistics/regionCompare'
+import { parseOtpCompare, type OtpCompareData } from '~/utils/statistics/otpCompare'
 import type {
   OverviewData,
   InfosMatrixData,
@@ -971,6 +993,15 @@ const StatisticsObjectivesTab = defineAsyncComponent(
 const StatisticsSurrenderTab = defineAsyncComponent(
   () => import('~/components/statistics/tabs/StatisticsSurrenderTab.vue')
 )
+const StatisticsTeamMiscTab = defineAsyncComponent(
+  () => import('~/components/statistics/tabs/StatisticsTeamMiscTab.vue')
+)
+const StatisticsRegionCompareTab = defineAsyncComponent(
+  () => import('~/components/statistics/tabs/StatisticsRegionCompareTab.vue')
+)
+const StatisticsOtpCompareTab = defineAsyncComponent(
+  () => import('~/components/statistics/tabs/StatisticsOtpCompareTab.vue')
+)
 const StatisticsInfosTab = defineAsyncComponent(
   () => import('~/components/statistics/tabs/StatisticsInfosTab.vue')
 )
@@ -1058,7 +1089,10 @@ const allTabs = computed(() => [
     widgetId: 'objectives',
   },
   { id: 'surrender' as const, label: t('statisticsPage.tabSurrender'), widgetId: 'surrender' },
+  { id: 'teamMisc' as const, label: t('statisticsPage.tabTeamMisc'), widgetId: 'teamMisc' },
   { id: 'bans' as const, label: t('statisticsPage.tabBans'), widgetId: 'bans' },
+  { id: 'regions' as const, label: t('statisticsPage.tabRegions'), widgetId: 'regions' },
+  { id: 'otpCompare' as const, label: t('statisticsPage.tabOtpCompare'), widgetId: 'otpCompare' },
   {
     id: 'championTable' as const,
     label: t('statisticsPage.tabChampionTable'),
@@ -1786,6 +1820,9 @@ function onStatsFilterChange() {
     loadOverviewSides()
   }
   if (activeTab.value === 'surrender') loadSurrenderMatrix()
+  if (activeTab.value === 'teamMisc') loadTeamMisc()
+  if (activeTab.value === 'regions') loadRegionCompare()
+  if (activeTab.value === 'otpCompare') loadOtpCompare()
   // if (activeTab.value === 'trends') loadProgressionsFull()
   if (statsVersionOptions.value.length <= 1) {
     loadOverviewVersionsCatalog()
@@ -1963,12 +2000,14 @@ async function loadOverview() {
   const t = statsPerfStart('loadOverview')
   overviewPending.value = true
   overviewError.value = null
-  const baseUrl = apiUrl('/api/stats')
   const query = overviewQueryParams()
   try {
-    const overviewRes = await statsFetch<typeof overviewData.value>(baseUrl + '/overview' + query, {
-      timeout: STATS_FETCH_TIMEOUT_MS,
-    })
+    const overviewRes = await statsFetch<typeof overviewData.value>(
+      apiUrl('/api/stats/overview' + query),
+      {
+        timeout: STATS_FETCH_TIMEOUT_MS,
+      }
+    )
     overviewData.value = overviewRes as typeof overviewData.value
     mergeKnownVersions(overviewData.value?.matchesByVersion)
     // Keep initial overview render fast: trigger secondary datasets in background.
@@ -2082,6 +2121,58 @@ function surrenderMatrixQueryParams(): string {
   }
   const s = params.toString()
   return s ? `?${s}` : ''
+}
+const teamMiscData = ref<TeamMiscData | null>(null)
+const teamMiscPending = ref(false)
+async function loadTeamMisc() {
+  teamMiscPending.value = true
+  try {
+    const params = new URLSearchParams()
+    const cur = statsVersionFilter.value?.trim() ?? ''
+    if (cur) params.set('version', cur)
+    const q = params.toString()
+    teamMiscData.value = await statsFetch<TeamMiscData>(
+      apiUrl('/api/stats/overview-team-misc' + (q ? `?${q}` : ''))
+    )
+  } catch {
+    teamMiscData.value = null
+  } finally {
+    teamMiscPending.value = false
+  }
+}
+const regionCompareData = ref<RegionCompareData | null>(null)
+const regionComparePending = ref(false)
+async function loadRegionCompare() {
+  regionComparePending.value = true
+  try {
+    const params = new URLSearchParams()
+    const cur = statsVersionFilter.value?.trim() ?? ''
+    if (cur) params.set('version', cur)
+    const q = params.toString()
+    const raw = await statsFetch<unknown>(apiUrl('/api/stats/region-compare' + (q ? `?${q}` : '')))
+    regionCompareData.value = parseRegionCompare(raw)
+  } catch {
+    regionCompareData.value = null
+  } finally {
+    regionComparePending.value = false
+  }
+}
+const otpCompareData = ref<OtpCompareData | null>(null)
+const otpComparePending = ref(false)
+async function loadOtpCompare() {
+  otpComparePending.value = true
+  try {
+    const params = new URLSearchParams()
+    const cur = statsVersionFilter.value?.trim() ?? ''
+    if (cur) params.set('version', cur)
+    const q = params.toString()
+    const raw = await statsFetch<unknown>(apiUrl('/api/stats/otp-compare' + (q ? `?${q}` : '')))
+    otpCompareData.value = parseOtpCompare(raw)
+  } catch {
+    otpCompareData.value = null
+  } finally {
+    otpComparePending.value = false
+  }
 }
 async function loadSurrenderMatrix() {
   const tStart = statsPerfStart('loadSurrenderMatrix')
@@ -3818,6 +3909,9 @@ async function loadStatisticsTabData(tab: typeof activeTab.value): Promise<void>
     loadOverviewDetailBaseline()
   }
   if (tab === 'surrender') loadSurrenderMatrix()
+  if (tab === 'teamMisc') loadTeamMisc()
+  if (tab === 'regions') loadRegionCompare()
+  if (tab === 'otpCompare') loadOtpCompare()
   if (tab === 'pings') pingsTab.loadPingsTable()
   if (tab === 'vision') visionTab.loadVisionTable()
   if (tab === 'misc') miscTab.loadMiscTable()
@@ -3862,6 +3956,9 @@ watch([statsVersionFilter, statsRoleFilter, statsOtpFilter], () => {
   if (activeTab.value === 'pings') pingsTab.loadPingsTable()
   if (activeTab.value === 'vision') visionTab.loadVisionTable()
   if (activeTab.value === 'surrender') loadSurrenderMatrix()
+  if (activeTab.value === 'teamMisc') loadTeamMisc()
+  if (activeTab.value === 'regions') loadRegionCompare()
+  if (activeTab.value === 'otpCompare') loadOtpCompare()
   if (activeTab.value === 'runes' || activeTab.value === 'items' || activeTab.value === 'spells') {
     loadOverviewDetail()
     loadOverviewDetailBaseline()
@@ -3905,6 +4002,9 @@ watch(progressionFromVersion, () => {
   if (activeTab.value === 'pings') pingsTab.loadPingsTable()
   if (activeTab.value === 'vision') visionTab.loadVisionTable()
   if (activeTab.value === 'surrender') loadSurrenderMatrix()
+  if (activeTab.value === 'teamMisc') loadTeamMisc()
+  if (activeTab.value === 'regions') loadRegionCompare()
+  if (activeTab.value === 'otpCompare') loadOtpCompare()
   if (activeTab.value === 'runes' || activeTab.value === 'items' || activeTab.value === 'spells') {
     loadOverviewDetail()
     loadOverviewDetailBaseline()
@@ -4216,6 +4316,13 @@ const statisticsPageCtx = reactive({
   toggleStatsSplitTransformEnabled,
   surrenderMatrixPending,
   surrenderMatrixRows,
+  teamMiscData,
+  teamMiscPending,
+  regionCompareData,
+  regionComparePending,
+  otpCompareData,
+  otpComparePending,
+  statsDivisionFilter,
   t,
   tierListPatchDeltaClass,
   toggleFavoriteCard,

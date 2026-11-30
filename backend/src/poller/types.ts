@@ -26,6 +26,8 @@ export interface Player {
   platform: Platform;
   summonerName?: string;
   tagLine?: string;
+  /** Début de fenêtre propre au joueur (secondes) ; sinon `PollConfig.sinceTimestamp`. */
+  sinceTimestamp?: number;
 }
 
 export interface PollConfig {
@@ -136,7 +138,8 @@ export interface PlayerCompleteEvent {
     participantRanksFetched: number;
     elapsedMs: number;
     errors: SessionError[];
-  };
+  };  /** Début de la fenêtre des ids (secondes) : sert à mesurer le rythme du joueur. */
+  sinceTimestamp?: number;
 }
 
 export interface SessionCompleteEvent {

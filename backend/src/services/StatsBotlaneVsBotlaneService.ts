@@ -3,16 +3,20 @@
  * comparing winrate vs the same enemy botlane to other allied duos (delta method, aligned with TierListService).
  */
 import { queryRawUnsafe, isDatabaseConfigured } from '../db/query.js'
+import { regionSqlConditions } from '../stats/statsRegion.js'
 import { toQueryStringArrayParam } from '../utils/statsFilters.js'
 import { matchVersionedAggFrom, normalizePatchMajorMinor } from './statsAggArchive.js'
 import { deltaToMatchupBaseScore } from './MatchupTierService.js'
 import { assignTiersFromNotes, type LolalyticsTier } from './tierListAssign.js'
 import { sqlLiteral } from '../stats/sqlLiteral.js'
+import { getStatsLimits } from './StatsLimitsService.js'
 
 export type BotlaneVsTier = LolalyticsTier
 
 /** Minimum games per row (duo overall or duo-vs-duo matchup) for tier-list tables. */
+/** Défaut ; valeur effective : Gestion > Stats (botlaneMinGames). */
 export const MIN_BOTLANE_TIERLIST_GAMES = 10
+const botlaneMinGames = (): number => getStatsLimits().botlaneMinGames
 
 function buildBdMatchCond(version?: string | string[] | null, rankTier?: string | string[] | null): string {
   const parts: string[] = []
@@ -29,6 +33,7 @@ function buildBdMatchCond(version?: string | string[] | null, rankTier?: string 
   }
   if (ranks.length === 1) parts.push(`bd.rank_tier = '${ranks[0]}'`)
   else if (ranks.length > 1) parts.push(`bd.rank_tier IN (${ranks.map((r) => `'${r}'`).join(',')})`)
+  parts.push(...regionSqlConditions('bd'))
   return parts.length > 0 ? parts.join(' AND ') : '1=1'
 }
 
@@ -83,7 +88,7 @@ export async function getBotlaneDuoVsDuoTierTable(
     FROM ${fromSql}
     WHERE ${whereSql}
     GROUP BY bd.adc_id, bd.support_id, bd.opp_adc_id, bd.opp_support_id
-    HAVING SUM(bd.count_game) >= ${MIN_BOTLANE_TIERLIST_GAMES}
+    HAVING SUM(bd.count_game) >= ${botlaneMinGames()}
   `)
 
   type Cell = {
@@ -110,7 +115,7 @@ export async function getBotlaneDuoVsDuoTierTable(
         winrate: g > 0 ? w / g : 0,
       }
     })
-    .filter((c) => c.games >= MIN_BOTLANE_TIERLIST_GAMES)
+    .filter((c) => c.games >= botlaneMinGames())
 
   const allyKey = (c: Cell) => `${c.adcId}:${c.supportId}`
   const oppKey = (c: Cell) => `${c.oppAdcId}:${c.oppSupportId}`
@@ -238,7 +243,7 @@ export async function getBotlaneDuoOverallTierTable(
     FROM ${fromSql}
     WHERE ${whereSql}
     GROUP BY bd.adc_id, bd.support_id
-    HAVING SUM(bd.count_game) >= ${MIN_BOTLANE_TIERLIST_GAMES}
+    HAVING SUM(bd.count_game) >= ${botlaneMinGames()}
   `)
 
   type DuoCell = {
@@ -261,7 +266,7 @@ export async function getBotlaneDuoOverallTierTable(
         winrate: g > 0 ? w / g : 0,
       }
     })
-    .filter((c) => c.games >= MIN_BOTLANE_TIERLIST_GAMES)
+    .filter((c) => c.games >= botlaneMinGames())
 
   if (cells.length === 0) {
     const vKey = toQueryStringArrayParam(version).join(',') || null

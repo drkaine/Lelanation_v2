@@ -8,6 +8,9 @@ export type StatisticsCohortTab =
   | 'team'
   | 'objectives'
   | 'surrender'
+  | 'teamMisc'
+  | 'regions'
+  | 'otpCompare'
   | 'bans'
   | 'championTable'
   | 'balance'
@@ -47,10 +50,19 @@ export function statisticsTabFilterFlags(tab: StatisticsCohortTab): StatisticsTa
   const t = tab
   return {
     division:
-      t !== 'balance' && t !== 'surrender' && t !== 'infos' && t !== 'misc' && t !== 'patchNotes',
+      t !== 'balance' &&
+      t !== 'surrender' &&
+      t !== 'infos' &&
+      t !== 'misc' &&
+      t !== 'patchNotes' &&
+      t !== 'regions' &&
+      t !== 'otpCompare',
     role:
       t !== 'objectives' &&
       t !== 'surrender' &&
+      t !== 'teamMisc' &&
+      t !== 'regions' &&
+      t !== 'otpCompare' &&
       t !== 'infos' &&
       t !== 'misc' &&
       t !== 'patchNotes',
@@ -58,11 +70,21 @@ export function statisticsTabFilterFlags(tab: StatisticsCohortTab): StatisticsTa
       t !== 'bans' &&
       t !== 'objectives' &&
       t !== 'surrender' &&
+      t !== 'teamMisc' &&
+      t !== 'regions' &&
+      t !== 'otpCompare' &&
       t !== 'infos' &&
       t !== 'misc' &&
       t !== 'patchNotes',
     championSearch:
-      t !== 'overview' && t !== 'team' && t !== 'objectives' && t !== 'surrender' && t !== 'infos',
+      t !== 'overview' &&
+      t !== 'team' &&
+      t !== 'objectives' &&
+      t !== 'surrender' &&
+      t !== 'teamMisc' &&
+      t !== 'regions' &&
+      t !== 'otpCompare' &&
+      t !== 'infos',
   }
 }
 

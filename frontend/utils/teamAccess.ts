@@ -18,6 +18,14 @@ export function teamGuardDecision(input: {
   return canAccessTeamPage(input.role) ? 'allow' : 'forbidden'
 }
 
+const SHARED_GESTION_TABS = ['team', 'data', 'otp', 'stats', 'balance', 'videos'] as const
+export type GestionTab = (typeof SHARED_GESTION_TABS)[number] | 'limits'
+
+/** Onglets de /equipe : « limits » (votes, poller, rétentions) réservé à l'admin. */
+export function gestionTabsFor(role: UserRole | null): GestionTab[] {
+  return role === 'admin' ? [...SHARED_GESTION_TABS, 'limits'] : [...SHARED_GESTION_TABS]
+}
+
 /** En-tête des appels /api/admin : session Bearer d'un admin, sinon jeton Basic historique. */
 export function adminAuthHeader(
   session: StoredSession | null,
@@ -26,6 +34,17 @@ export function adminAuthHeader(
   if (session?.user.role === 'admin') return { Authorization: `Bearer ${session.token}` }
   if (basicToken) return { Authorization: `Basic ${basicToken}` }
   return null
+}
+
+/** Onglets de la page Gestion : session admin ou lelariva (le backend restreint lelariva à ces routes). */
+export function gestionAuthHeader(
+  session: StoredSession | null,
+  basicToken: string | null
+): { Authorization: string } | null {
+  if (session && canAccessTeamPage(session.user.role)) {
+    return { Authorization: `Bearer ${session.token}` }
+  }
+  return adminAuthHeader(session, basicToken)
 }
 
 export function inviteLink(origin: string, registerPath: string, code: string): string {
