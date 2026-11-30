@@ -1,7 +1,6 @@
 <template>
-  <div class="w-full space-y-4">
-    <div class="rounded-lg border border-primary/30 bg-surface/30 p-4">
-      <h2 class="mb-4 text-lg font-semibold text-text">{{ t('admin.logs.title') }}</h2>
+  <div class="space-y-6">
+    <AdminSection :title="t('admin.logs.title')">
       <div class="mb-4 grid grid-cols-1 items-end gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <label class="flex flex-col gap-1 text-xs text-text/80">
           {{ t('admin.logs.section') }}
@@ -228,7 +227,7 @@
           {{ t('admin.pagination.next') }}
         </button>
       </div>
-    </div>
+    </AdminSection>
     <AppModal
       :open="Boolean(unifiedLogJsonModal)"
       size="lg"
@@ -254,7 +253,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onActivated, ref } from 'vue'
 import { apiUrl } from '~/utils/apiUrl'
 import { useAdminAuth } from '~/composables/useAdminAuth'
 
@@ -442,5 +441,5 @@ function reload() {
   return loadUnifiedLogs().catch(() => {})
 }
 
-defineExpose({ reload })
+onActivated(reload)
 </script>

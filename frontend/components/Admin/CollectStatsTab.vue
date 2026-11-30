@@ -1,173 +1,225 @@
 <template>
   <div class="space-y-6">
-    <div class="rounded-lg border border-primary/30 bg-surface/30 p-4">
-      <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 class="text-lg font-semibold text-text">{{ t('admin.stats.title') }}</h2>
-          <p class="mt-1 text-xs text-text/70">{{ t('admin.stats.subtitle') }}</p>
-        </div>
-        <button
-          type="button"
-          class="rounded border border-primary/50 bg-surface px-3 py-2 text-sm text-text transition-colors hover:bg-primary/20"
-          :disabled="loading"
-          @click="loadStats"
-        >
-          {{ loading ? t('admin.loading') : t('admin.stats.refresh') }}
-        </button>
+    <AdminSection
+      :title="t('admin.data.stats.title')"
+      subtitle="Instantané base statistiques : players, matchs, match_aggregated."
+    >
+      <template #actions>
+        <AdminBtn :busy="snapshotLoading" @click="loadSnapshot">{{
+          t('admin.stats.refresh')
+        }}</AdminBtn>
+      </template>
+      <p v-if="snapshotError" class="text-sm text-error">{{ snapshotError }}</p>
+      <p v-else-if="snapshotLoading && !snapshot" class="text-text/70">{{ t('admin.loading') }}</p>
+      <div v-else-if="snapshot" class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        <AdminStat
+          :value="formatAdminCount(snapshot.totalPlayers)"
+          :label="t('admin.data.stats.totalPlayers')"
+        />
+        <AdminStat
+          :value="formatAdminCount(snapshot.playersCreatedLast1h)"
+          :label="t('admin.data.stats.playersCreated1h')"
+        />
+        <AdminStat
+          :value="formatAdminCount(snapshot.playersLastSeenLast1h)"
+          :label="t('admin.data.stats.playersLastSeen1h')"
+        />
+        <AdminStat
+          :value="formatAdminCount(snapshot.playersUpdatedLast1h)"
+          label="Joueurs mis à jour (1 h)"
+        />
+        <AdminStat
+          :value="formatAdminCount(snapshot.playersWrongKeyVersion)"
+          label="Joueurs clé/version ≠ config"
+          :tone="snapshot.playersWrongKeyVersion > 0 ? 'warn' : 'default'"
+        />
+        <AdminStat
+          :value="formatAdminCount(snapshot.totalTrackedMatches)"
+          label="Matchs normalisés"
+        />
+        <AdminStat
+          :value="formatAdminCount(snapshot.trackedMatchesCreatedLast1h)"
+          label="Matchs créés (1 h)"
+        />
+        <AdminStat
+          :value="formatAdminCount(snapshot.trackedMatchesPendingNow)"
+          label="En attente d’agrégation"
+        />
+        <AdminStat
+          :value="formatAdminCount(snapshot.trackedMatchesPendingOver1h)"
+          label="En attente > 1 h"
+          :tone="snapshot.trackedMatchesPendingOver1h > 0 ? 'warn' : 'default'"
+        />
+        <AdminStat
+          small
+          :value="formatAdminRelative(snapshot.trackedOldestPendingCreatedAt)"
+          label="Plus ancien en attente"
+        />
+        <AdminStat
+          small
+          :value="formatAdminRelative(snapshot.lastNewPlayerAt)"
+          :label="t('admin.data.stats.lastNewPlayerAt')"
+        />
+        <AdminStat
+          small
+          :value="formatAdminRelative(snapshot.lastPlayerLastSeenAt)"
+          :label="t('admin.data.stats.lastPlayerLastSeen')"
+        />
       </div>
+    </AdminSection>
 
-      <p v-if="loading" class="text-text/70">{{ t('admin.loading') }}</p>
+    <AdminSection :title="t('admin.stats.title')" :subtitle="t('admin.stats.subtitle')">
+      <template #actions>
+        <AdminBtn :busy="loading" @click="loadSeries">{{ t('admin.stats.refresh') }}</AdminBtn>
+      </template>
+
+      <p v-if="loading && !data" class="text-text/70">{{ t('admin.loading') }}</p>
       <p v-else-if="error" class="text-sm text-error">{{ error }}</p>
-      <p v-else-if="data?.error" class="text-sm text-error">{{ data.error }}</p>
-      <p v-else-if="!data?.configured" class="text-sm text-text/70">
+      <p v-else-if="data && !data.configured" class="text-sm text-text/70">
         {{ t('admin.stats.notConfigured') }}
       </p>
-      <template v-else>
-        <p class="mb-4 text-xs text-text/60">
-          {{
-            t('admin.stats.range', {
-              days: data.range.days,
-              hourDays: data.range.hourDays,
-            })
-          }}
+      <template v-else-if="data">
+        <p class="text-xs text-text/60">
+          {{ t('admin.stats.range', { days: data.range.days, hourDays: data.range.hourDays }) }}
         </p>
-
-        <section v-if="data.byDay" class="mb-8 space-y-4">
-          <h3 class="text-base font-semibold text-text">{{ t('admin.stats.byDayTitle') }}</h3>
+        <template v-for="block in blocks" :key="block.key">
+          <h3 class="text-base font-semibold text-text">{{ block.title }}</h3>
           <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <div
-              v-for="card in daySummaryCards"
-              :key="card.label"
-              class="rounded border border-primary/20 bg-background/30 p-3"
-            >
-              <div class="text-xl font-bold text-text">{{ card.value }}</div>
-              <div class="text-xs text-text/70">{{ card.label }}</div>
-            </div>
+            <AdminStat v-for="c in block.cards" :key="c.label" :value="c.value" :label="c.label" />
           </div>
-          <CollectStatsBucketTable :buckets="data.byDay.buckets" granularity="day" />
-        </section>
-
-        <section v-if="data.byHour" class="space-y-4">
-          <h3 class="text-base font-semibold text-text">{{ t('admin.stats.byHourTitle') }}</h3>
-          <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <div
-              v-for="card in hourSummaryCards"
-              :key="card.label"
-              class="rounded border border-primary/20 bg-background/30 p-3"
-            >
-              <div class="text-xl font-bold text-text">{{ card.value }}</div>
-              <div class="text-xs text-text/70">{{ card.label }}</div>
-            </div>
-          </div>
-          <CollectStatsBucketTable :buckets="recentHourBuckets" granularity="hour" />
-        </section>
+          <CollectStatsBucketTable :buckets="block.buckets" :granularity="block.key" />
+        </template>
       </template>
-    </div>
+    </AdminSection>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onActivated, ref } from 'vue'
 import CollectStatsBucketTable from '~/components/Admin/CollectStatsBucketTable.vue'
-import { useAdminAuth } from '~/composables/useAdminAuth'
+import { useAdminApi } from '~/composables/useAdminApi'
+import { formatAdminCount, formatAdminRelative } from '~/utils/adminFormat'
 
-type CollectTimeseriesBucket = {
+type Bucket = {
   bucket: string
   newPlayers: number
   playersWithMatches: number
   matchesIngested: number
   matchesPerPlayer: number | null
 }
-
-type CollectTimeseriesView = {
-  granularity: 'hour' | 'day'
-  bucketCount: number
+type SeriesView = {
   averages: {
     newPlayers: number
     playersWithMatches: number
     matchesIngested: number
     matchesPerPlayer: number | null
   }
-  buckets: CollectTimeseriesBucket[]
+  buckets: Bucket[]
 }
-
-type CollectTimeseriesResponse = {
+type SeriesResponse = {
   configured: boolean
-  range: { from: string; to: string; days: number; hourDays: number }
-  byDay: CollectTimeseriesView | null
-  byHour: CollectTimeseriesView | null
+  range: { days: number; hourDays: number }
+  byDay: SeriesView | null
+  byHour: SeriesView | null
   error?: string
+}
+type Snapshot = {
+  totalPlayers: number
+  playersWrongKeyVersion: number
+  lastNewPlayerAt: string | null
+  lastPlayerLastSeenAt: string | null
+  totalTrackedMatches: number
+  trackedMatchesCreatedLast1h: number
+  trackedMatchesPendingNow: number
+  trackedMatchesPendingOver1h: number
+  trackedOldestPendingCreatedAt: string | null
+  playersCreatedLast1h: number
+  playersLastSeenLast1h: number
+  playersUpdatedLast1h: number
 }
 
 const { t } = useI18n()
-const { fetchWithAuth, clearAuth } = useAdminAuth()
-const localePath = useLocalePath()
+const { adminJson, errorOf } = useAdminApi()
+
+const snapshot = ref<Snapshot | null>(null)
+const snapshotLoading = ref(false)
+const snapshotError = ref<string | null>(null)
+
+async function loadSnapshot() {
+  snapshotLoading.value = true
+  try {
+    const r = await adminJson<Snapshot>('/api/admin/data-stats')
+    if (!r) return
+    snapshotError.value = r.ok ? null : errorOf(r, 'Échec du chargement')
+    snapshot.value = r.ok ? r.data : null
+  } catch {
+    snapshotError.value = 'Erreur réseau'
+  } finally {
+    snapshotLoading.value = false
+  }
+}
 
 const loading = ref(false)
 const error = ref<string | null>(null)
-const data = ref<CollectTimeseriesResponse | null>(null)
+const data = ref<SeriesResponse | null>(null)
 
-const recentHourBuckets = computed(() => {
-  const buckets = data.value?.byHour?.buckets ?? []
-  return buckets.slice(-72)
-})
-
-function formatNumber(value: number): string {
-  return value.toLocaleString('fr-FR', { maximumFractionDigits: 2 })
+function fmt(n: number | null): string {
+  return n == null ? '—' : n.toLocaleString('fr-FR', { maximumFractionDigits: 2 })
 }
 
-function formatOptional(value: number | null): string {
-  return value == null ? '—' : formatNumber(value)
-}
-
-function buildSummaryCards(view: CollectTimeseriesView | null, granularity: 'day' | 'hour') {
-  if (!view) return []
-  const suffix = granularity === 'day' ? 'Day' : 'Hour'
+function cards(view: SeriesView, suffix: 'Day' | 'Hour') {
   return [
-    {
-      label: t(`admin.stats.avgNewPlayers${suffix}`),
-      value: formatNumber(view.averages.newPlayers),
-    },
+    { label: t(`admin.stats.avgNewPlayers${suffix}`), value: fmt(view.averages.newPlayers) },
     {
       label: t(`admin.stats.avgPlayersWithMatches${suffix}`),
-      value: formatNumber(view.averages.playersWithMatches),
+      value: fmt(view.averages.playersWithMatches),
     },
-    {
-      label: t(`admin.stats.avgMatches${suffix}`),
-      value: formatNumber(view.averages.matchesIngested),
-    },
+    { label: t(`admin.stats.avgMatches${suffix}`), value: fmt(view.averages.matchesIngested) },
     {
       label: t(`admin.stats.avgMatchesPerPlayer${suffix}`),
-      value: formatOptional(view.averages.matchesPerPlayer),
+      value: fmt(view.averages.matchesPerPlayer),
     },
   ]
 }
 
-const daySummaryCards = computed(() => buildSummaryCards(data.value?.byDay ?? null, 'day'))
-const hourSummaryCards = computed(() => buildSummaryCards(data.value?.byHour ?? null, 'hour'))
+const blocks = computed(() => {
+  const d = data.value
+  const out: Array<{
+    key: 'day' | 'hour'
+    title: string
+    cards: ReturnType<typeof cards>
+    buckets: Bucket[]
+  }> = []
+  if (d?.byDay)
+    out.push({
+      key: 'day',
+      title: t('admin.stats.byDayTitle'),
+      cards: cards(d.byDay, 'Day'),
+      buckets: d.byDay.buckets,
+    })
+  if (d?.byHour)
+    out.push({
+      key: 'hour',
+      title: t('admin.stats.byHourTitle'),
+      cards: cards(d.byHour, 'Hour'),
+      buckets: d.byHour.buckets.slice(-72),
+    })
+  return out
+})
 
-async function loadStats() {
+async function loadSeries() {
   loading.value = true
   error.value = null
   try {
-    const res = await fetchWithAuth(apiUrl('/api/admin/collect-timeseries'))
-    if (res.status === 401) {
-      clearAuth()
-      await navigateTo(localePath('/admin/login'))
-      return
-    }
-    if (!res.ok) {
-      error.value = `${t('admin.stats.loadError')} (HTTP ${res.status})`
+    const r = await adminJson<SeriesResponse>('/api/admin/collect-timeseries')
+    if (!r) return
+    if (!r.ok || !r.data) {
+      error.value = `${t('admin.stats.loadError')} (HTTP ${r.status})`
       data.value = null
       return
     }
-    const payload = (await res.json()) as CollectTimeseriesResponse
-    if (payload.error && !payload.byDay && !payload.byHour) {
-      error.value = payload.error
-      data.value = payload
-      return
-    }
-    data.value = payload
+    data.value = r.data
+    if (r.data.error && !r.data.byDay && !r.data.byHour) error.value = r.data.error
   } catch {
     error.value = t('admin.stats.loadError')
     data.value = null
@@ -176,9 +228,8 @@ async function loadStats() {
   }
 }
 
-onMounted(() => {
-  loadStats()
+onActivated(() => {
+  loadSnapshot()
+  loadSeries()
 })
-
-defineExpose({ loadStats })
 </script>

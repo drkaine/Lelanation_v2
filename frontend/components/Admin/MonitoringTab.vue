@@ -1,32 +1,28 @@
 <template>
   <div class="space-y-6">
-    <div class="rounded-lg border border-primary/30 bg-surface/30 p-4">
-      <div class="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 class="text-lg font-semibold text-text">{{ t('admin.monitoring.title') }}</h2>
-          <p class="mt-1 text-xs text-text/70">{{ t('admin.monitoring.subtitle') }}</p>
-        </div>
-        <div class="flex flex-wrap gap-2">
-          <button
-            v-for="action in actions"
-            :key="action.id"
-            type="button"
-            class="rounded border border-primary/50 bg-surface px-3 py-2 text-sm text-text transition-colors hover:bg-primary/20 disabled:opacity-50"
-            :disabled="loading || busyAction !== null"
-            @click="action.run"
-          >
-            {{ busyAction === action.id ? t('admin.loading') : action.label }}
-          </button>
-        </div>
-      </div>
-      <p v-if="actionMessage" class="mt-3 text-sm text-text/80">{{ actionMessage }}</p>
+    <AdminSection :title="t('admin.monitoring.title')" :subtitle="t('admin.monitoring.subtitle')">
+      <template #actions>
+        <AdminBtn
+          v-for="action in actions"
+          :key="action.id"
+          :busy="busyAction === action.id"
+          :disabled="loading || busyAction !== null"
+          @click="action.run"
+        >
+          {{ action.label }}
+        </AdminBtn>
+      </template>
+      <p v-if="actionMessage" class="text-sm text-text/80">{{ actionMessage }}</p>
       <p
         v-if="data && !data.webhookConfigured"
-        class="mt-3 rounded border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning"
+        class="rounded border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning"
       >
         {{ t('admin.monitoring.noWebhook') }}
       </p>
-    </div>
+      <p v-if="!actionMessage && (!data || data.webhookConfigured)" class="text-xs text-text/60">
+        Process, incidents, récap 24 h.
+      </p>
+    </AdminSection>
 
     <p v-if="loading && !data" class="text-text/70">{{ t('admin.loading') }}</p>
     <p v-else-if="error" class="text-sm text-error">{{ error }}</p>
@@ -295,7 +291,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onActivated, ref } from 'vue'
 import { useAdminAuth } from '~/composables/useAdminAuth'
 import { apiUrl } from '~/utils/apiUrl'
 import {
@@ -482,5 +478,5 @@ const actions = computed(() => [
   },
 ])
 
-defineExpose({ load })
+onActivated(load)
 </script>

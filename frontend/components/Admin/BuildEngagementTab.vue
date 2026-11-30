@@ -1,35 +1,25 @@
 <template>
   <div class="space-y-6">
-    <div class="rounded-lg border border-primary/30 bg-surface/30 p-4">
-      <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 class="text-lg font-semibold text-text">{{ t('admin.buildEngagement.title') }}</h2>
-          <p class="mt-1 text-xs text-text/70">{{ t('admin.buildEngagement.subtitle') }}</p>
-        </div>
-        <button
-          type="button"
-          class="rounded border border-primary/50 bg-surface px-3 py-2 text-sm text-text transition-colors hover:bg-primary/20"
-          :disabled="loading"
-          @click="loadRecap"
-        >
-          {{ loading ? t('admin.loading') : t('admin.buildEngagement.refresh') }}
-        </button>
-      </div>
+    <AdminSection
+      :title="t('admin.buildEngagement.title')"
+      :subtitle="t('admin.buildEngagement.subtitle')"
+    >
+      <template #actions>
+        <AdminBtn :busy="loading" @click="loadRecap">
+          {{ t('admin.buildEngagement.refresh') }}
+        </AdminBtn>
+      </template>
 
-      <p v-if="loading" class="text-text/70">{{ t('admin.loading') }}</p>
+      <p v-if="loading && !recap" class="text-text/70">{{ t('admin.loading') }}</p>
       <p v-else-if="error" class="text-sm text-error">{{ error }}</p>
       <template v-else-if="recap">
-        <div
-          class="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-5 2xl:grid-cols-10"
-        >
-          <div
+        <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5 2xl:grid-cols-10">
+          <AdminStat
             v-for="card in summaryCards"
             :key="card.label"
-            class="rounded border border-primary/20 bg-background/30 p-3"
-          >
-            <div class="text-xl font-bold text-text">{{ card.value }}</div>
-            <div class="text-xs text-text/70">{{ card.label }}</div>
-          </div>
+            :value="card.value"
+            :label="card.label"
+          />
         </div>
 
         <div class="w-full overflow-x-auto rounded border border-primary/20">
@@ -109,14 +99,13 @@
           </table>
         </div>
       </template>
-    </div>
+    </AdminSection>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import { useAdminAuth } from '~/composables/useAdminAuth'
-import { apiUrl } from '~/utils/apiUrl'
+import { computed, onActivated, ref } from 'vue'
+import { useAdminApi } from '~/composables/useAdminApi'
 
 type BuildEngagementRow = {
   buildId: string
@@ -173,7 +162,7 @@ type SortKey =
 type SortDir = 'asc' | 'desc'
 
 const { t } = useI18n()
-const { fetchWithAuth, clearAuth } = useAdminAuth()
+const { adminJson, errorOf } = useAdminApi()
 const localePath = useLocalePath()
 
 const loading = ref(false)
@@ -359,19 +348,14 @@ async function loadRecap() {
   loading.value = true
   error.value = null
   try {
-    const res = await fetchWithAuth(apiUrl('/api/admin/build-engagement-recap'))
-    if (res.status === 401) {
-      clearAuth()
-      await navigateTo(localePath('/admin/login'))
-      return
-    }
-    if (!res.ok) {
-      const body = (await res.json().catch(() => null)) as { error?: string } | null
-      error.value = body?.error ?? t('admin.buildEngagement.loadError')
+    const r = await adminJson<BuildEngagementRecap>('/api/admin/build-engagement-recap')
+    if (!r) return
+    if (!r.ok) {
+      error.value = errorOf(r, t('admin.buildEngagement.loadError'))
       recap.value = null
       return
     }
-    recap.value = (await res.json()) as BuildEngagementRecap
+    recap.value = r.data
   } catch {
     error.value = t('admin.buildEngagement.loadError')
     recap.value = null
@@ -380,9 +364,7 @@ async function loadRecap() {
   }
 }
 
-onMounted(() => {
+onActivated(() => {
   loadRecap().catch(() => undefined)
 })
-
-defineExpose({ loadRecap })
 </script>

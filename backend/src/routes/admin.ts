@@ -34,6 +34,7 @@ import { getBuildEngagement } from '../services/BuildEngagementService.js'
 import { getAdminBuildEngagementRecap } from '../services/AdminBuildEngagementService.js'
 import { readBalanceRules, writeBalanceRules } from '../services/BalanceRulesService.js'
 import { getAdminDataCollectStats } from '../services/AdminDataCollectService.js'
+import { getAdminPollerRegions } from '../services/AdminPollerRegionsService.js'
 import { getAdminCollectTimeseries } from '../services/AdminCollectTimeseriesService.js'
 import { buildRiotPollerAdminPayload } from '../services/PollerAdminView.js'
 import {
@@ -253,6 +254,13 @@ router.get('/riot-poller/status', async (_req, res) => {
 router.get('/poller/observability', async (_req, res) => {
   const payload = await loadPollerObservabilityAdminResponse(backendRoot, ROOT_LOGS_DIR)
   return res.json(payload)
+})
+
+/** GET /api/admin/poller/regions — joueurs et matchs ingérés par région (plateforme Riot). */
+router.get('/poller/regions', async (_req, res) => {
+  const result = await getAdminPollerRegions()
+  if (!result.ok) return res.status(503).json({ error: result.error })
+  return res.json(result)
 })
 
 /** GET /api/admin/riot-poller/process-logs — tail PM2 stdout/stderr du process poller. */

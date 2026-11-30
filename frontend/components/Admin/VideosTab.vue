@@ -1,180 +1,136 @@
 <template>
   <div class="space-y-6">
-    <div class="rounded-lg border border-primary/30 bg-surface/30 p-4">
-      <h2 class="mb-4 text-lg font-semibold text-text">{{ t('admin.videos.title') }}</h2>
-      <div class="mb-4">
-        <h3 class="mb-2 text-sm font-medium text-text">{{ t('admin.videos.cronStatus') }}</h3>
-        <p v-if="cronLoading" class="text-text/70">Chargement…</p>
-        <div v-else class="space-y-1 text-sm text-text/80">
-          <p>
-            {{ t('admin.videos.lastSuccess') }}:
-            {{ cron?.cronJobs?.youtubeSync?.lastSuccessAt ?? '—' }}
-          </p>
-          <p v-if="cron?.cronJobs?.youtubeSync?.lastFailureAt">
-            {{ t('admin.videos.lastFailure') }}:
-            {{ cron?.cronJobs?.youtubeSync?.lastFailureAt }}
-            ({{ cron?.cronJobs?.youtubeSync?.lastFailureMessage ?? '' }})
-          </p>
-        </div>
-      </div>
-      <div class="mb-4">
-        <button
-          type="button"
-          class="rounded bg-accent px-4 py-2 text-sm font-medium text-white transition-colors hover:opacity-90 disabled:opacity-50"
-          :disabled="videosTriggering"
-          @click="triggerVideosSync"
-        >
-          {{ videosTriggering ? '…' : t('admin.videos.trigger') }}
-        </button>
-        <p
-          v-if="videosTriggerMessage"
-          :class="videosTriggerError ? 'text-error' : 'text-green-600'"
-          class="mt-2 text-sm"
-        >
-          {{ videosTriggerMessage }}
-        </p>
-      </div>
-      <div>
-        <h3 class="mb-2 text-sm font-medium text-text">{{ t('admin.videos.addChannel') }}</h3>
-        <form class="flex flex-wrap gap-2" @submit.prevent="addChannel">
+    <AdminSection
+      :title="t('admin.videos.title')"
+      subtitle="Statut du cron youtubeSync : onglet Données."
+    >
+      <template #actions>
+        <AdminBtn variant="primary" :busy="triggering" @click="triggerSync">
+          {{ t('admin.videos.trigger') }}
+        </AdminBtn>
+      </template>
+      <AdminMsg :text="triggerMessage" :error="triggerError" />
+
+      <form class="flex flex-wrap items-end gap-2" @submit.prevent="addChannel">
+        <label class="flex flex-col gap-1 text-xs text-text/80">
+          {{ t('admin.videos.addChannel') }}
           <input
-            v-model="newChannelHandle"
+            v-model="newHandle"
             type="text"
             :placeholder="t('admin.videos.addChannelPlaceholder')"
-            class="min-w-[200px] rounded border border-primary/50 bg-background px-3 py-2 text-text"
+            class="min-w-[240px] rounded border border-primary/30 bg-background px-2 py-1.5 text-sm text-text"
           />
-          <button
-            type="submit"
-            class="rounded bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:opacity-90 disabled:opacity-50"
-            :disabled="videosAdding || !(newChannelHandle ?? '').trim()"
-          >
-            {{ videosAdding ? '…' : t('admin.videos.addChannel') }}
-          </button>
-        </form>
-        <p
-          v-if="videosAddMessage"
-          :class="videosAddError ? 'text-error' : 'text-green-600'"
-          class="mt-2 text-sm"
-        >
-          {{ videosAddMessage }}
-        </p>
+        </label>
+        <AdminBtn type="submit" :busy="adding" :disabled="!newHandle.trim()">
+          {{ t('admin.videos.addChannel') }}
+        </AdminBtn>
+      </form>
+      <AdminMsg :text="addMessage" :error="addError" />
+
+      <div class="overflow-x-auto rounded border border-primary/20">
+        <table class="w-full text-left text-sm">
+          <thead class="border-b border-primary/20 bg-background/40 text-text/80">
+            <tr>
+              <th class="px-3 py-2">{{ t('admin.videos.channels') }}</th>
+              <th class="px-3 py-2 text-right">Vidéos</th>
+              <th class="px-3 py-2">Dernière sync</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-if="channels.length === 0">
+              <td colspan="3" class="px-3 py-4 text-center text-text/60">
+                {{ loading ? t('admin.loading') : 'Aucune chaîne.' }}
+              </td>
+            </tr>
+            <tr v-for="c in channels" :key="c.channelId" class="border-t border-primary/10">
+              <td class="px-3 py-1.5">{{ c.channelName ?? c.channelId }}</td>
+              <td class="px-3 py-1.5 text-right">{{ c.videoCount ?? 0 }}</td>
+              <td class="px-3 py-1.5 text-xs">{{ formatAdminRelative(c.lastSync) }}</td>
+            </tr>
+          </tbody>
+        </table>
       </div>
-      <div v-if="(cron?.youtube?.channels?.length ?? 0) > 0" class="mt-4">
-        <h3 class="mb-2 text-sm font-medium text-text">{{ t('admin.videos.channels') }}</h3>
-        <ul class="space-y-1 text-sm text-text/80">
-          <li v-for="c in cron?.youtube?.channels ?? []" :key="c.channelId">
-            {{ c.channelName ?? c.channelId }} · {{ c.videoCount ?? 0 }} vidéos ·
-            {{ c.lastSync ?? '—' }}
-          </li>
-        </ul>
-      </div>
-    </div>
+    </AdminSection>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
-import { apiUrl } from '~/utils/apiUrl'
-import { useAdminAuth } from '~/composables/useAdminAuth'
+import { onActivated, ref } from 'vue'
+import { useAdminApi } from '~/composables/useAdminApi'
+import { formatAdminRelative } from '~/utils/adminFormat'
 
-const emit = defineEmits<{ 'auth-error': [message: string | null] }>()
 const { t } = useI18n()
-const localePath = useLocalePath()
-const { fetchWithAuth, clearAuth } = useAdminAuth()
+const { adminJson, errorOf } = useAdminApi()
 
-// Videos / Cron
-const cron = ref<any>(null)
-const cronLoading = ref(false)
+type Channel = {
+  channelId: string
+  channelName?: string | null
+  videoCount?: number | null
+  lastSync?: string | null
+}
 
-const videosTriggering = ref(false)
-const videosTriggerMessage = ref('')
-const videosTriggerError = ref(false)
-const newChannelHandle = ref('')
-const videosAdding = ref(false)
-const videosAddMessage = ref('')
-const videosAddError = ref(false)
+const channels = ref<Channel[]>([])
+const loading = ref(false)
+const triggering = ref(false)
+const triggerMessage = ref('')
+const triggerError = ref(false)
+const newHandle = ref('')
+const adding = ref(false)
+const addMessage = ref('')
+const addError = ref(false)
 
-async function loadCron() {
-  cronLoading.value = true
+async function load() {
+  loading.value = true
   try {
-    const res = await fetchWithAuth(apiUrl('/api/admin/cron'))
-    if (res.status === 401) {
-      clearAuth()
-      await navigateTo(localePath('/admin/login'))
-      return
-    }
-    cron.value = await res.json()
-  } catch {
-    emit('auth-error', t('admin.login.error'))
+    const r = await adminJson<{ youtube?: { channels?: Channel[] } }>('/api/admin/cron')
+    if (r?.ok) channels.value = r.data?.youtube?.channels ?? []
   } finally {
-    cronLoading.value = false
+    loading.value = false
   }
 }
 
-async function triggerVideosSync() {
-  videosTriggerMessage.value = ''
-  videosTriggerError.value = false
-  videosTriggering.value = true
+async function triggerSync() {
+  triggerMessage.value = ''
+  triggering.value = true
   try {
-    const res = await fetchWithAuth(apiUrl('/api/admin/youtube/trigger'), { method: 'POST' })
-    if (res.status === 401) {
-      clearAuth()
-      await navigateTo(localePath('/admin/login'))
-      return
-    }
-    const data = await res.json()
-    if (res.ok) {
-      videosTriggerMessage.value = t('admin.videos.triggerSuccess')
-      await loadCron()
-    } else {
-      videosTriggerError.value = true
-      videosTriggerMessage.value = data?.error ?? t('admin.videos.triggerError')
-    }
+    const r = await adminJson('/api/admin/youtube/trigger', { method: 'POST' })
+    if (!r) return
+    triggerError.value = !r.ok
+    triggerMessage.value = r.ok
+      ? t('admin.videos.triggerSuccess')
+      : errorOf(r, t('admin.videos.triggerError'))
+    if (r.ok) await load()
   } catch {
-    videosTriggerError.value = true
-    videosTriggerMessage.value = t('admin.videos.triggerError')
+    triggerError.value = true
+    triggerMessage.value = t('admin.videos.triggerError')
   } finally {
-    videosTriggering.value = false
+    triggering.value = false
   }
 }
 
 async function addChannel() {
-  const handle = newChannelHandle.value.trim()
+  const handle = newHandle.value.trim()
   if (!handle) return
-  videosAddMessage.value = ''
-  videosAddError.value = false
-  videosAdding.value = true
+  addMessage.value = ''
+  adding.value = true
   try {
-    const res = await fetchWithAuth(apiUrl('/api/admin/youtube/channels'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ handle }),
-    })
-    if (res.status === 401) {
-      clearAuth()
-      await navigateTo(localePath('/admin/login'))
-      return
-    }
-    const data = await res.json()
-    if (res.ok) {
-      videosAddMessage.value = t('admin.videos.addChannelSuccess')
-      newChannelHandle.value = ''
-      await loadCron()
-    } else {
-      videosAddError.value = true
-      videosAddMessage.value = data?.error ?? t('admin.videos.addChannelError')
+    const r = await adminJson('/api/admin/youtube/channels', { method: 'POST', json: { handle } })
+    if (!r) return
+    addError.value = !r.ok
+    addMessage.value = r.ok
+      ? t('admin.videos.addChannelSuccess')
+      : errorOf(r, t('admin.videos.addChannelError'))
+    if (r.ok) {
+      newHandle.value = ''
+      await load()
     }
   } catch {
-    videosAddError.value = true
-    videosAddMessage.value = t('admin.videos.addChannelError')
+    addError.value = true
+    addMessage.value = t('admin.videos.addChannelError')
   } finally {
-    videosAdding.value = false
+    adding.value = false
   }
 }
 
-function activate() {
-  if (!cronLoading.value) return loadCron()
-}
-
-defineExpose({ load: loadCron, activate })
+onActivated(load)
 </script>

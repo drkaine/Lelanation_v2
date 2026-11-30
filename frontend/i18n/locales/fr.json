@@ -3721,7 +3721,8 @@
     "tabs": {
       "contact": "Contact",
       "videos": "Vidéos",
-      "data": "Data",
+      "data": "Données",
+      "poller": "Poller",
       "stats": "Collecte",
       "buildEngagement": "Engagement builds",
       "purge": "Purge données",
@@ -3763,7 +3764,7 @@
       "colLastFavorite": "Dernier favori"
     },
     "stats": {
-      "title": "Statistiques collecte",
+      "title": "Historique de collecte",
       "subtitle": "Moyennes et historique depuis la base statistiques. Joueurs avec match = activité poller (last_seen).",
       "refresh": "Actualiser",
       "notConfigured": "Base statistiques non configurée (DATABASE_URL_STATISTIQUES).",
@@ -3866,7 +3867,7 @@
         "runError": "Échec du cron."
       },
       "stats": {
-        "title": "Statistiques de collecte",
+        "title": "Base de données (instantané)",
         "playersNotMigrated": "Joueurs non migrés",
         "playersErreur": "Joueurs en erreur",
         "playersPerdu": "Joueurs perdu",

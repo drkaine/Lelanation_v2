@@ -1,57 +1,38 @@
 <template>
   <div class="space-y-6">
-    <div class="rounded-lg border border-primary/30 bg-surface/30 p-4">
-      <h2 class="mb-2 text-lg font-semibold text-text">{{ t('admin.tabs.purge') }}</h2>
-      <p class="mb-4 text-xs text-text/70">
-        Garde en base les données brutes des matchs joués depuis la date choisie (<code
-          class="text-[11px]"
-          >matchs</code
-        >, <code class="text-[11px]">participants</code>, <code class="text-[11px]">teams</code>,
-        <code class="text-[11px]">player_rank_history</code>) et supprime tout ce qui est plus
-        vieux. Les agrégats ne sont pas touchés. Le poller est arrêté pendant la purge (export des
-        lignes gardées, TRUNCATE qui rend l'espace disque, réimport) puis relancé.
-      </p>
-
+    <AdminSection
+      :title="t('admin.tabs.purge')"
+      subtitle="Garde les données brutes des matchs joués depuis la date choisie (matchs, participants, teams, player_rank_history) et supprime le reste. Agrégats intacts. Poller arrêté pendant la purge (export, TRUNCATE, réimport) puis relancé."
+    >
       <form class="flex flex-wrap items-end gap-3" @submit.prevent="runPurge">
-        <label class="flex flex-col gap-1 text-sm text-text">
+        <label class="flex flex-col gap-1 text-xs text-text/80">
           Garder les matchs depuis le
           <input
             v-model="cutoffDate"
             type="date"
             required
             :max="today"
-            class="rounded border border-primary/30 bg-background px-2 py-1 text-text"
+            class="rounded border border-primary/30 bg-background px-2 py-1.5 text-sm text-text"
             @change="preview = null"
           />
         </label>
-        <button
-          type="button"
-          class="rounded border border-primary/40 px-3 py-1 text-sm text-text hover:bg-primary/10"
-          :disabled="loading"
-          @click="loadPreview"
-        >
-          Aperçu
-        </button>
-        <button
-          type="submit"
-          class="rounded bg-error/80 px-3 py-1 text-sm font-semibold text-white hover:bg-error disabled:opacity-50"
-          :disabled="loading || status.state === 'running'"
-        >
+        <AdminBtn :disabled="loading" @click="loadPreview">Aperçu</AdminBtn>
+        <AdminBtn type="submit" variant="danger" :disabled="loading || status.state === 'running'">
           Purger
-        </button>
+        </AdminBtn>
       </form>
 
-      <p v-if="error" class="mt-3 text-sm text-error">{{ error }}</p>
-      <p v-if="preview" class="mt-3 whitespace-pre-line text-sm text-text/80">
+      <p v-if="error" class="text-sm text-error">{{ error }}</p>
+      <p v-if="preview" class="whitespace-pre-line text-sm text-text/80">
         {{ purgeConfirmMessage(cutoffDate, preview) }}
       </p>
-      <p class="mt-3 text-sm text-text">{{ purgeProgressLabel(status) }}</p>
-    </div>
+      <p class="text-sm text-text">{{ purgeProgressLabel(status) }}</p>
+    </AdminSection>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onBeforeUnmount } from 'vue'
+import { ref, onActivated, onDeactivated } from 'vue'
 import { apiUrl } from '~/utils/apiUrl'
 import { useAdminAuth } from '~/composables/useAdminAuth'
 import {
@@ -144,9 +125,9 @@ async function activate() {
   }
 }
 
-onBeforeUnmount(() => {
+onDeactivated(() => {
   if (pollTimer) clearTimeout(pollTimer)
 })
 
-defineExpose({ activate })
+onActivated(activate)
 </script>

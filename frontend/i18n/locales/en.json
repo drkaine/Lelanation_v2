@@ -3722,6 +3722,7 @@
       "contact": "Contact",
       "videos": "Videos",
       "data": "Data",
+      "poller": "Poller",
       "stats": "Collection stats",
       "buildEngagement": "Build engagement",
       "purge": "Data purge",
@@ -3763,7 +3764,7 @@
       "colLastFavorite": "Last favorite"
     },
     "stats": {
-      "title": "Collection statistics",
+      "title": "Collection history",
       "subtitle": "Averages and history from the statistics database. Players with matches = poller activity (last_seen).",
       "refresh": "Refresh",
       "notConfigured": "Statistics database not configured (DATABASE_URL_STATISTIQUES).",
@@ -3866,7 +3867,7 @@
         "runError": "Cron failed."
       },
       "stats": {
-        "title": "Collection stats",
+        "title": "Database (snapshot)",
         "playersNotMigrated": "Players not migrated",
         "playersErreur": "Players (error)",
         "playersPerdu": "Players (lost)",

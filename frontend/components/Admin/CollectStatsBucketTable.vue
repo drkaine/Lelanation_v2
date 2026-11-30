@@ -1,13 +1,13 @@
 <template>
   <div class="w-full overflow-x-auto rounded border border-primary/20">
     <table class="w-full min-w-full table-auto text-left text-sm">
-      <thead class="bg-background/50 text-xs uppercase text-text/60">
+      <thead class="border-b border-primary/20 bg-background/40 text-text/80">
         <tr>
-          <th class="px-3 py-2">{{ t('admin.stats.colPeriod') }}</th>
-          <th class="px-3 py-2">{{ t('admin.stats.colNewPlayers') }}</th>
-          <th class="px-3 py-2">{{ t('admin.stats.colPlayersWithMatches') }}</th>
-          <th class="px-3 py-2">{{ t('admin.stats.colMatches') }}</th>
-          <th class="px-3 py-2">{{ t('admin.stats.colMatchesPerPlayer') }}</th>
+          <th class="px-3 py-1.5">{{ t('admin.stats.colPeriod') }}</th>
+          <th class="px-3 py-1.5">{{ t('admin.stats.colNewPlayers') }}</th>
+          <th class="px-3 py-1.5">{{ t('admin.stats.colPlayersWithMatches') }}</th>
+          <th class="px-3 py-1.5">{{ t('admin.stats.colMatches') }}</th>
+          <th class="px-3 py-1.5">{{ t('admin.stats.colMatchesPerPlayer') }}</th>
         </tr>
       </thead>
       <tbody>
@@ -22,10 +22,10 @@
           class="border-t border-primary/10"
         >
           <td class="whitespace-nowrap px-3 py-2">{{ formatBucket(bucket.bucket) }}</td>
-          <td class="px-3 py-2">{{ bucket.newPlayers }}</td>
-          <td class="px-3 py-2">{{ bucket.playersWithMatches }}</td>
-          <td class="px-3 py-2">{{ bucket.matchesIngested }}</td>
-          <td class="px-3 py-2">{{ formatOptional(bucket.matchesPerPlayer) }}</td>
+          <td class="px-3 py-1.5">{{ bucket.newPlayers }}</td>
+          <td class="px-3 py-1.5">{{ bucket.playersWithMatches }}</td>
+          <td class="px-3 py-1.5">{{ bucket.matchesIngested }}</td>
+          <td class="px-3 py-1.5">{{ formatOptional(bucket.matchesPerPlayer) }}</td>
         </tr>
       </tbody>
     </table>
