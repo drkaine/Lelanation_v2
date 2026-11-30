@@ -47,7 +47,12 @@ const infosDivisionColumns = computed(() =>
 )
 
 const summary = computed(() =>
-  infosSummary((p.infosMatrixRows ?? []) as InfosRow[], infosDivisionColumns.value)
+  infosSummary(
+    (p.infosMatrixRows ?? []) as InfosRow[],
+    infosDivisionColumns.value,
+    0.8,
+    p.infosFocusVersion
+  )
 )
 const { locale } = useI18n()
 const fmtInt = (v: number) => v.toLocaleString(locale.value === 'en' ? 'en-US' : 'fr-FR')

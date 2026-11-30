@@ -3,6 +3,7 @@ import {
   SHADOW_SCHEMA,
   buildShadowDdl,
   buildSwapDdl,
+  buildPreserveFrozenSql,
   runShadowReaggregation,
   type AggregateTableCatalog,
   type ShadowReaggregationDeps,
@@ -11,6 +12,7 @@ import {
 const partitioned: AggregateTableCatalog = {
   name: 'champion_stats',
   partitionKey: 'LIST (patch)',
+  columns: ['patch', 'role', 'count_game'],
   partitions: [{ name: 'champion_stats_p_default', bound: 'DEFAULT' }],
   constraints: [{ name: 'champion_stats_pkey', def: 'PRIMARY KEY (patch, role)' }],
   indexes: [{ name: 'champion_stats_patch_idx', def: 'CREATE INDEX champion_stats_patch_idx ON ONLY public.champion_stats USING btree (patch)' }],
@@ -18,6 +20,7 @@ const partitioned: AggregateTableCatalog = {
 const plain: AggregateTableCatalog = {
   name: 'match_aggregated',
   partitionKey: null,
+  columns: ['riot_match_id', 'aggregated_at'],
   partitions: [],
   constraints: [{ name: 'match_aggregated_pkey', def: 'PRIMARY KEY (riot_match_id)' }],
   indexes: [{ name: 'match_aggregated_at_idx', def: 'CREATE INDEX match_aggregated_at_idx ON public.match_aggregated USING btree (at)' }],
@@ -128,5 +131,44 @@ describe('réagrégation par tables fantômes', () => {
     await expect(runShadowReaggregation(d)).rejects.toThrow('boom');
     expect(d.swap).not.toHaveBeenCalled();
     expect(d.dropShadow).toHaveBeenCalled();
+  });
+});
+
+describe('réagrégation : agrégats des patchs sans données brutes complètes conservés', () => {
+  const stmts = buildPreserveFrozenSql([partitioned, plain]);
+  const all = stmts.join('\n');
+
+  it('patch figé = moins de matchs bruts que de matchs agrégés (ou aucun brut)', () => {
+    expect(stmts[0]).toMatch(/CREATE TABLE agg_shadow\._frozen_patches/);
+    expect(stmts[0]).toMatch(/SUM\(count_match\)[\s\S]*FROM public\.match_outcome_stats/);
+    expect(stmts[0]).toMatch(/FROM public\.matchs/);
+    expect(stmts[0]).toMatch(/COALESCE\(r\.n, 0\) < a\.n/);
+  });
+
+  it('copie les lignes des patchs figés, colonnes explicites (pas les colonnes générées)', () => {
+    expect(stmts).toContain(
+      'INSERT INTO agg_shadow.champion_stats (patch, role, count_game) SELECT patch, role, count_game FROM public.champion_stats WHERE patch IN (SELECT patch FROM agg_shadow._frozen_patches)',
+    );
+  });
+
+  it('match_aggregated : matchs des patchs figés et matchs purgés restent marqués (pas de double comptage)', () => {
+    const ma = stmts.find((x) => x.startsWith('INSERT INTO agg_shadow.match_aggregated'));
+    expect(ma).toMatch(/SELECT riot_match_id, aggregated_at FROM public\.match_aggregated a WHERE NOT EXISTS/);
+    expect(ma).toMatch(/m\.patch NOT IN \(SELECT patch FROM agg_shadow\._frozen_patches\)/);
+  });
+
+  it('jamais de DELETE ni TRUNCATE', () => {
+    expect(all).not.toMatch(/DELETE|TRUNCATE/);
+  });
+});
+
+describe('purges : seules les tables brutes', () => {
+  it('purge brute et rétention ne touchent aucune table d\'agrégats', async () => {
+    const { readFileSync } = await import('fs');
+    const src = ['src/services/rawMatchDataPurge.ts', 'src/services/patch-retention-cleanup.ts']
+      .map((f) => readFileSync(f, 'utf8'))
+      .join('\n');
+    const hits = [...src.matchAll(/(?:DELETE FROM|TRUNCATE)\s+([a-z_]+)/g)].map((m) => m[1]);
+    for (const t of hits) expect(['matchs', 'participants', 'teams', 'player_rank_history']).toContain(t);
   });
 });

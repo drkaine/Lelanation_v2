@@ -5,7 +5,6 @@
  */
 import { queryRawUnsafe, isDatabaseConfigured } from '../db/query.js'
 import { RegionScopedMap, regionSqlConditions } from '../stats/statsRegion.js'
-import { sql } from '../db/client.js'
 import {
   buildRankTierSqlConditions,
   normalizeStatsRoleForBanner,
@@ -2843,12 +2842,19 @@ export async function getInfosMetaCounts(
   if (!isDatabaseConfigured()) return null
   try {
     const moUnion = await sqlAggUnionAllLiveAndArchives('agg_match_outcome_stats', 'mo')
-    const [matchRows, totalPlayers] = await Promise.all([
+    const moRegion = regionSqlConditions('mo')
+    const plRegion = regionSqlConditions('')
+    const [matchRows, playerRows] = await Promise.all([
       queryRawUnsafe<Array<{ c: bigint }>>(
-        `SELECT COALESCE(SUM(mo.count_match), 0)::bigint AS c FROM ${moUnion}`
+        `SELECT COALESCE(SUM(mo.count_match), 0)::bigint AS c FROM ${moUnion}` +
+          (moRegion.length ? ` WHERE ${moRegion.join(' AND ')}` : '')
       ),
-      sql<{ count: number }[]>`SELECT COUNT(*)::int AS count FROM players`.then((r) => r[0]?.count ?? 0),
+      queryRawUnsafe<Array<{ count: number }>>(
+        `SELECT COUNT(*)::int AS count FROM players` +
+          (plRegion.length ? ` WHERE ${plRegion.join(' AND ')}` : '')
+      ),
     ])
+    const totalPlayers = Number(playerRows[0]?.count ?? 0)
     const totalMatches = Number(matchRows[0]?.c ?? 0)
     let playersWithIngestMatches = totalPlayers
     const ingestLeanExists = await ingestMatchLeanTablesExist().catch(() => false)

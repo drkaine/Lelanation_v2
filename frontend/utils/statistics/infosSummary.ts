@@ -34,13 +34,13 @@ export function infosSummary(
   const latest = (focusVersion && asc.find(r => r.version === focusVersion)) || asc.at(-1) || null
   const counts = latest ? divisionOrder.map(d => n(latest.byDivision[d])) : []
   const sum = counts.reduce((s, v) => s + v, 0)
-  const maxDiv = Math.max(0, ...counts)
   const divisions = latest
     ? divisionOrder
         .map((division, i) => ({
           division,
           games: counts[i]!,
-          widthPct: maxDiv > 0 ? Math.round((counts[i]! / maxDiv) * 100) : 0,
+          // largeur = part des matchs du patch (pas relative à la division max)
+          widthPct: sum > 0 ? Math.max(1, Math.round((counts[i]! / sum) * 100)) : 0,
           sharePct: sum > 0 ? Math.round((counts[i]! / sum) * 1000) / 10 : 0,
         }))
         .filter(d => d.games > 0)

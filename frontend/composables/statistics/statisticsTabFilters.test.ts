@@ -3,6 +3,9 @@ import {
   appendStatisticsCohortParams,
   cohortFiltersForTab,
   statisticsTabFilterFlags,
+  statisticsTabShowsFiltersPanel,
+  statisticsTabUsesOtpPlayers,
+  statisticsTabUsesRegion,
 } from './statisticsTabFilters'
 
 describe('statisticsTabFilterFlags', () => {
@@ -99,5 +102,20 @@ describe('appendStatisticsCohortParams', () => {
   it('cohortFiltersForTab defaults otp to oui when tab ignores otp', () => {
     expect(cohortFiltersForTab('bans', filters).otp).toBe('oui')
     expect(cohortFiltersForTab('bans', filters).role).toBe('TOP')
+  })
+})
+
+describe('statisticsTabShowsFiltersPanel / region', () => {
+  it('infos: panneau visible avec le filtre région', () => {
+    expect(statisticsTabShowsFiltersPanel('infos')).toBe(true)
+    expect(statisticsTabUsesRegion('infos')).toBe(true)
+  })
+  it('regions: pas de filtre région (onglet de comparaison)', () => {
+    expect(statisticsTabUsesRegion('regions')).toBe(false)
+  })
+  it('infos: pas de filtre OTP joueurs', () => {
+    expect(statisticsTabUsesOtpPlayers('infos')).toBe(false)
+    expect(statisticsTabUsesOtpPlayers('otpCompare')).toBe(false)
+    expect(statisticsTabUsesOtpPlayers('overview')).toBe(true)
   })
 })

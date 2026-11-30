@@ -138,3 +138,26 @@ export function cohortFiltersForTab(
     otp: flags.otp ? filters.otp : 'oui',
   }
 }
+
+/** Filtre région : tous les onglets sauf la comparaison par région. */
+export function statisticsTabUsesRegion(tab: StatisticsCohortTab): boolean {
+  return tab !== 'regions'
+}
+
+/** Filtre « joueurs OTP » : sans objet sur infos (comptages bruts) et otpCompare. */
+export function statisticsTabUsesOtpPlayers(tab: StatisticsCohortTab): boolean {
+  return tab !== 'otpCompare' && tab !== 'infos'
+}
+
+/** Panneau « Filtres » affiché dès qu'un filtre s'applique à l'onglet. */
+export function statisticsTabShowsFiltersPanel(tab: StatisticsCohortTab): boolean {
+  const f = statisticsTabFilterFlags(tab)
+  return (
+    statisticsTabUsesRegion(tab) ||
+    statisticsTabUsesOtpPlayers(tab) ||
+    f.division ||
+    f.role ||
+    f.otp ||
+    f.championSearch
+  )
+}

@@ -16,15 +16,16 @@ describe('infosSummary', () => {
       { version: '16.10', games: 200, heightPct: 100 },
     ])
   })
-  it('splits latest patch by division with widths and shares', () => {
+  it('splits latest patch by division: bar width = share of matches', () => {
     const s = infosSummary(rows, divs)
     expect(s.latestVersion).toBe('16.10')
     expect(s.divisions[2]).toEqual({
       division: 'PLATINUM',
       games: 100,
-      widthPct: 100,
+      widthPct: 50,
       sharePct: 50,
     })
+    expect(s.divisions.find(d => d.division === 'IRON')?.widthPct).toBe(1)
   })
   it('finds smallest contiguous division window covering >= 80 %', () => {
     expect(infosSummary(rows, divs).core).toEqual({ from: 'GOLD', to: 'PLATINUM', sharePct: 90 })

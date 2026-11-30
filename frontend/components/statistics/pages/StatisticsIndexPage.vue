@@ -147,8 +147,8 @@
           </button>
         </div>
         <div class="flex min-h-0 flex-1 flex-col overflow-y-auto p-2 lg:flex-none">
-          <StatisticsRegionFilter v-if="displayedActiveTab !== 'regions'" />
-          <StatisticsOtpPlayersFilter v-if="displayedActiveTab !== 'otpCompare'" />
+          <StatisticsRegionFilter v-if="statisticsTabUsesRegion(displayedActiveTab)" />
+          <StatisticsOtpPlayersFilter v-if="statisticsTabUsesOtpPlayers(displayedActiveTab)" />
           <div
             v-if="statisticsTabFilterFlags(displayedActiveTab).championSearch"
             :class="[
@@ -962,7 +962,10 @@ import {
   appendStatisticsCohortParams,
   cohortFiltersForTab,
   statisticsTabFilterFlags,
+  statisticsTabShowsFiltersPanel,
   statisticsTabUsesOtp,
+  statisticsTabUsesOtpPlayers,
+  statisticsTabUsesRegion,
   type StatisticsCohortFilterValues,
   type StatisticsCohortTab,
 } from '~/composables/statistics/statisticsTabFilters'
@@ -1453,7 +1456,7 @@ function syncStatisticsStateToQuery(): void {
     isSyncingQueryState.value = false
   })
 }
-const showFiltersPanel = computed(() => displayedActiveTab.value !== 'infos')
+const showFiltersPanel = computed(() => statisticsTabShowsFiltersPanel(displayedActiveTab.value))
 
 const activeStatsFiltersCount = computed(() => {
   let count = 0
@@ -1686,6 +1689,8 @@ const infosMatrixColumns = computed(() => {
   const ordered = rankOrder.filter(t => present.has(t))
   return ['ALL', ...ordered]
 })
+/** Patch filtré (URL) : la répartition par division suit ce patch. */
+const infosFocusVersion = computed(() => statsVersionFilter.value || null)
 const infosMatrixRows = computed(() => {
   const rows = infosMatrixData.value?.rows ?? []
   return [...rows].sort((a, b) => compareVersionsDesc(a.version, b.version))
@@ -4146,6 +4151,7 @@ const statisticsPageCtx = reactive({
   infosMatrixError,
   infosMatrixPending,
   infosMatrixRows,
+  infosFocusVersion,
   itemImageName,
   itemName,
   itemsLegendaryFilter,

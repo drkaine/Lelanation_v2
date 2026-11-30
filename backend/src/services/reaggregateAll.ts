@@ -12,6 +12,7 @@ import { redisLockStore, withAggregationLock } from "./aggregationLock.js";
 import {
   SHADOW_SCHEMA,
   buildShadowDdl,
+  buildPreserveFrozenSql,
   buildSwapDdl,
   loadAggregateCatalog,
   runShadowReaggregation,
@@ -65,6 +66,7 @@ export async function reaggregateAllMatches(
       batchLimit: getMatchAggregationBatchLimit(),
       setupShadow: async () => {
         for (const stmt of buildShadowDdl(catalog)) await sql.unsafe(stmt);
+        for (const stmt of buildPreserveFrozenSql(catalog)) await sql.unsafe(stmt);
       },
       runShadowPass: () => withSqlClient(shadowClient, runMatchBatchAggregationOnce),
       withLock: (fn) =>

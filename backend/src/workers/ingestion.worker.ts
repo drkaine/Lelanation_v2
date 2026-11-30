@@ -1222,10 +1222,9 @@ async function upsertMatchOutcomeStats(tx: any, payload: IngestionJobData): Prom
     VALUES (
       ${payload.teamStats.patch}, ${payload.teamStats.rankTier}, ${payload.teamStats.region}, ${payload.teamStats.otp === true}, 1
     )
-    ON CONFLICT (patch, rank_tier, otp)
+    ON CONFLICT (patch, rank_tier, region, otp)
     DO UPDATE SET
       count_match = match_outcome_stats.count_match + 1,
-      region = EXCLUDED.region,
       updated_at = NOW()
   `;
 }
