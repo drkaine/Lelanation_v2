@@ -34,3 +34,6 @@ public/data/patch-notes/*
 # Verification builds (NUXT_BUILD_DIR / NUXT_OUTPUT_DIR), never served in production
 .nuxt-verify/
 .output-verify/
+.output-next/
+.output-prev/
+.nuxt-next/

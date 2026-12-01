@@ -18,3 +18,34 @@ describe('frontend build scripts', () => {
     expect(pkg.scripts['build:no-restart']).not.toContain('NUXT_OUTPUT_DIR')
   })
 })
+
+// Deploy used to stop PM2 for the whole build (~9 min of 502). It must build aside, then swap.
+const deployScript = readFileSync(resolve(__dirname, '../../scripts/deploy-frontend.sh'), 'utf8')
+const buildScript = readFileSync(resolve(__dirname, '../../scripts/build-frontend.sh'), 'utf8')
+
+describe('frontend deploy script', () => {
+  it('never stops the live frontend during the build', () => {
+    expect(deployScript).not.toMatch(/pm2 stop lelanation-frontend/)
+  })
+
+  it('builds into a staging output then swaps it in before restarting', () => {
+    expect(deployScript).toContain('FRONTEND_OUTPUT_DIR=.output-next')
+    const swap = deployScript.indexOf('mv .output-next .output')
+    const restart = deployScript.indexOf('pm2 restart lelanation-frontend', swap)
+    expect(swap).toBeGreaterThan(-1)
+    expect(restart).toBeGreaterThan(swap)
+  })
+
+  it('rolls back to the previous output when the new one does not answer', () => {
+    expect(deployScript).toContain('mv .output-prev .output')
+  })
+
+  it('warms SSR pages after restart so the first visitor does not pay the cold start', () => {
+    expect(deployScript).toMatch(/warm/i)
+  })
+
+  it('build script honours a staging output dir', () => {
+    expect(buildScript).toContain('FRONTEND_OUTPUT_DIR')
+    expect(buildScript).toContain('NUXT_OUTPUT_DIR')
+  })
+})

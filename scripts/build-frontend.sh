@@ -3,6 +3,9 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 FRONTEND="$ROOT/frontend"
+# FRONTEND_OUTPUT_DIR: build target relative to frontend/ (default: live .output).
+# deploy-frontend.sh builds into .output-next while PM2 keeps serving .output.
+OUT="${FRONTEND_OUTPUT_DIR:-.output}"
 
 # Node version from .nvmrc, whatever the calling shell's PATH.
 export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
@@ -13,7 +16,7 @@ if [ -s "$NVM_DIR/nvm.sh" ]; then
   set -u
 fi
 
-if pm2 describe lelanation-frontend >/dev/null 2>&1; then
+if [[ "$OUT" == ".output" ]] && pm2 describe lelanation-frontend >/dev/null 2>&1; then
   status="$(pm2 jlist 2>/dev/null | node -e "
     let s='';
     process.stdin.on('data',d=>s+=d);
@@ -33,20 +36,25 @@ if pm2 describe lelanation-frontend >/dev/null 2>&1; then
   fi
 fi
 
-echo "[build-frontend] Building Nuxt (clean output + nitro cache)..."
+echo "[build-frontend] Building Nuxt into $OUT (clean output + nitro cache)..."
 cd "$FRONTEND"
-rm -rf .output node_modules/.cache/nuxt
-npm run build:no-restart
-rm -f .output/public/index.html
+rm -rf "$OUT" node_modules/.cache/nuxt
+if [[ "$OUT" == ".output" ]]; then
+  npm run build:no-restart
+else
+  NUXT_OUTPUT_DIR="$OUT" NUXT_BUILD_DIR=".nuxt-next" npm run build:no-restart
+fi
+rm -f "$OUT/public/index.html"
 
 echo "[build-frontend] Verifying server chunk imports..."
 # Every relative import of every server chunk must exist (chunk names change between Nuxt versions).
-node -e "
+OUT="$OUT" node -e "
+const out = process.env.OUT
 const fs = require('fs')
 const path = require('path')
-const files = fs.readdirSync('.output/server', { recursive: true })
+const files = fs.readdirSync(out + '/server', { recursive: true })
   .filter(f => f.endsWith('.mjs') && !f.startsWith('node_modules'))
-  .map(f => path.join('.output/server', f))
+  .map(f => path.join(out, 'server', f))
 const pattern = /(?:import\\(|from )'(\\.\\.?\\/[^']+)'/g
 let count = 0
 const missing = []
