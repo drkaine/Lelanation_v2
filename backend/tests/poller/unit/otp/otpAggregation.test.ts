@@ -19,6 +19,7 @@ fakeTx.unsafe = (text: string, values: unknown[] = []) => {
 fakeTx.json = (v: unknown) => v;
 
 vi.mock('../../../../src/db/client.js', () => ({
+  isScopedSqlClient: () => false,
   sql: Object.assign(fakeTx, { begin: (fn: (tx: typeof fakeTx) => unknown) => fn(fakeTx) }),
 }));
 vi.mock('../../../../src/config/index.js', () => ({ config: { PLAYER_KEY_VERSION: 1 } }));
@@ -30,7 +31,7 @@ vi.mock('../../../../src/services/normalizedMatchPersistence.js', () => ({
 const otpPuuids = vi.fn(async (_p: string[]) => new Set<string>());
 vi.mock('../../../../src/services/OtpFlagService.js', async (orig) => ({
   ...(await orig<object>()),
-  loadOtpPuuids: (p: string[]) => otpPuuids(p),
+  loadOtpKeys: (p: string[]) => otpPuuids(p),
 }));
 
 const AGGREGATE_TABLES = [
@@ -64,7 +65,7 @@ describe('agrégation : colonne otp dans chaque upsert d’agrégat', () => {
   });
 
   it('flags chargés depuis otp_players pour les joueurs du match ; un OTP → valeurs true', async () => {
-    otpPuuids.mockResolvedValueOnce(new Set(['EUW1_2-b0']));
+    otpPuuids.mockResolvedValueOnce(new Set(['EUW1_2-b0:1']));
     const { runAggregationTransaction } = await import('../../../../src/workers/ingestion.worker.js');
     await runAggregationTransaction(buildMatch('EUW1_2'));
     expect(otpPuuids).toHaveBeenCalledWith(expect.arrayContaining(['EUW1_2-b0', 'EUW1_2-r4']));
@@ -80,6 +81,14 @@ describe('agrégation : colonne otp dans chaque upsert d’agrégat', () => {
     await runAggregationTransaction(buildMatch('EUW1_3'));
     const champ = aggregateInserts().find((i) => i.table === 'champion_stats');
     expect(champ?.values).not.toContain(true);
+  });
+
+  it('pool de champions : upsert player_champion_pool (puuid, champion, patch)', async () => {
+    const { runAggregationTransaction } = await import('../../../../src/workers/ingestion.worker.js');
+    await runAggregationTransaction(buildMatch('EUW1_4'));
+    const pool = captured.find((c) => /INSERT INTO player_champion_pool/.test(c.text));
+    expect(pool?.values).toContain('EUW1_4-b0');
+    expect(pool?.text).toContain('ON CONFLICT (puuid, champion_id, patch)');
   });
 
   it('items par slot : upsert champion_item_order_stats (slot 1 = 3031, bottes 3006 en slot 0)', async () => {

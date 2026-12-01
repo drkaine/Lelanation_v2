@@ -144,6 +144,15 @@ export function getItemGoldValue(item: ItemWithGold | undefined): number {
   return calculateItemGoldValueFromItem(item)
 }
 
+/** Colonne Coût : valeur or des stats, sinon prix (potions, consommables), sinon null. */
+export function getItemTableGold(item: ItemWithGold | undefined): number | null {
+  if (!item) return null
+  const value = getItemGoldValue(item)
+  if (Number.isFinite(value) && value > 0) return value
+  const total = item.gold?.total ?? 0
+  return total > 0 ? total : null
+}
+
 /** Gold efficiency of item stats vs price (%), or null when not computable. */
 export function getItemGoldEfficiency(item: ItemWithGold | undefined): number | null {
   if (!item?.gold?.total) return null

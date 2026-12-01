@@ -1,10 +1,12 @@
-/** Réglages OTP (Gestion > OTP) : seuil de parties sur un même champion et minimum de parties. */
+/** Réglages OTP (Gestion > OTP) : seuil de parties sur un même champion, minimum de parties, fenêtre de patchs. */
 export interface OtpSettings {
   thresholdPct: number
   minGames: number
+  patchWindow: number
 }
 
-export const DEFAULT_OTP_SETTINGS: OtpSettings = { thresholdPct: 70, minGames: 10 }
+export const DEFAULT_OTP_SETTINGS: OtpSettings = { thresholdPct: 70, minGames: 10, patchWindow: 3 }
+export const MAX_PATCH_WINDOW = 20
 
 export function otpSettingsValid(s: OtpSettings): boolean {
   return (
@@ -12,7 +14,10 @@ export function otpSettingsValid(s: OtpSettings): boolean {
     s.thresholdPct > 0 &&
     s.thresholdPct <= 100 &&
     Number.isInteger(s.minGames) &&
-    s.minGames >= 1
+    s.minGames >= 1 &&
+    Number.isInteger(s.patchWindow) &&
+    s.patchWindow >= 1 &&
+    s.patchWindow <= MAX_PATCH_WINDOW
   )
 }
 
@@ -25,6 +30,8 @@ export function parseOtpSettings(body: unknown): OtpSettings {
   if (!s || typeof s.thresholdPct !== 'number' || typeof s.minGames !== 'number') {
     return { ...DEFAULT_OTP_SETTINGS }
   }
-  const parsed = { thresholdPct: s.thresholdPct, minGames: s.minGames }
+  const patchWindow =
+    typeof s.patchWindow === 'number' ? s.patchWindow : DEFAULT_OTP_SETTINGS.patchWindow
+  const parsed = { thresholdPct: s.thresholdPct, minGames: s.minGames, patchWindow }
   return otpSettingsValid(parsed) ? parsed : { ...DEFAULT_OTP_SETTINGS }
 }

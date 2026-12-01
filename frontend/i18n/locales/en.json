@@ -2254,7 +2254,6 @@
     },
     "championStatsTabRunes": "Runes",
     "championStatsTabSkills": "Skills",
-    "championStatsTabItems": "Items",
     "championStatsTabSpells": "Spells",
     "balanceNeedColumn": "Framework action",
     "balanceNeedBuff": "Needs buff",
@@ -4526,7 +4525,7 @@
     "otp": {
       "title": "OTP players",
       "loading": "Loading…",
-      "scheduleNote": "Flags are recomputed every night at 3:30 AM; aggregates are rebuilt only when the list changes.",
+      "scheduleNote": "Flags are recomputed every night at 3:30 AM from the per-patch history; they apply to matches aggregated afterwards.",
       "threshold": "OTP threshold (%)",
       "thresholdNote": "Minimum share of a player’s games on one champion to count as OTP (default 70%).",
       "minGames": "Minimum games",
@@ -4534,7 +4533,9 @@
       "save": "Save",
       "saved": "Settings saved",
       "saveError": "Save failed",
-      "loadError": "Could not load OTP settings"
+      "loadError": "Could not load OTP settings",
+      "patchWindow": "Window (patches)",
+      "patchWindowNote": "Number of latest patches considered (default 3). A player is OTP on one specific champion; if they switch champion, their next matches no longer count as OTP."
     },
     "balance": {
       "title": "Balance Framework Rules",

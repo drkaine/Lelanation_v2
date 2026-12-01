@@ -1858,7 +1858,7 @@
     "championStatsTabMisc": "Soins, dégâts & multikills",
     "championStatsTabVideos": "Vidéos",
     "championStatsTabBuilds": "Builds",
-    "championStatsTabItems": "Items",
+    "championStatsTabItems": "Objets",
     "itemSlotBoots": "Bottes",
     "itemSlotN": "Item {n}",
     "itemSlotsEmpty": "Pas assez de parties pour les items par slot.",
@@ -2255,7 +2255,6 @@
     },
     "championStatsTabRunes": "Runes",
     "championStatsTabSkills": "Compétences",
-    "championStatsTabItems": "Objets",
     "championStatsTabSpells": "Sorts",
     "balanceNeedColumn": "Action framework",
     "balanceNeedBuff": "Besoin buff",
@@ -4526,7 +4525,7 @@
     "otp": {
       "title": "Joueurs OTP",
       "loading": "Chargement…",
-      "scheduleNote": "Les flags sont recalculés chaque nuit à 3 h 30 ; les agrégats sont refaits seulement si la liste change.",
+      "scheduleNote": "Les flags sont recalculés chaque nuit à 3 h 30 depuis l'historique par patch ; ils s'appliquent aux matchs agrégés ensuite.",
       "threshold": "Seuil OTP (%)",
       "thresholdNote": "Part minimale des parties d’un joueur sur un même champion pour le compter OTP (défaut 70 %).",
       "minGames": "Parties minimum",
@@ -4534,7 +4533,9 @@
       "save": "Enregistrer",
       "saved": "Réglages enregistrés",
       "saveError": "Échec de l’enregistrement",
-      "loadError": "Impossible de charger les réglages OTP"
+      "loadError": "Impossible de charger les réglages OTP",
+      "patchWindow": "Fenêtre (patchs)",
+      "patchWindowNote": "Nombre de derniers patchs pris en compte (défaut 3). Un joueur est OTP sur un champion précis ; s'il change de champion, ses matchs suivants ne comptent plus OTP."
     },
     "balance": {
       "title": "Balance Framework Rules",

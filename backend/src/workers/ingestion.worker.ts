@@ -3,7 +3,7 @@ import { NEXT_POLL_AFTER_GAME_SQL, pollDelaySql } from '../poll-orchestration/po
 import { config } from "../config/index.js";
 import { normalizePlatformRegion } from "../riot/platform-region.js";
 import { normalizeLolRankTier, normalizeLolRole } from "../constants/lolEnums.js";
-import { sql } from "../db/client.js";
+import { isScopedSqlClient, sql } from "../db/client.js";
 import { sweepDay } from "../poll-orchestration/leagueSweep.js";
 import { sortByPuuid } from "../db/puuidLockOrder.js";
 import { CHAMPION_STATS_METRIC_COLUMNS } from "../constants/championStatsMetricColumns.js";
@@ -20,7 +20,13 @@ import {
   normalizeParticipantRankTier,
 } from "./match-rank-readiness.js";
 import { buildStarterLegendaryOrderByItemId } from "../parsers/itemOrderSnapshot.js";
-import { buildItemSlots } from "../parsers/itemSlots.js";
+import {
+  ITEM_ORDER_KEY_COLUMNS,
+  ITEM_ORDER_SUM_COLUMNS,
+  ITEM_ORDER_TABLE,
+  itemOrderStatsRows,
+} from "./itemOrderRows.js";
+import { playerChampionPoolUpsertFor } from "./playerChampionPoolRows.js";
 import {
   buildGameOrderItemsJson,
   buildOrderItemsGenericMergeSqlExpr,
@@ -42,7 +48,7 @@ import {
 } from "./duoRoleAggregation.js";
 import { runAdditiveUpsert } from "./aggregationUpsert.js";
 import { banRoleColumn } from "./banRoleColumn.js";
-import { applyOtpFlags, loadOtpPuuids } from "../services/OtpFlagService.js";
+import { applyOtpFlags, loadOtpKeys } from "../services/OtpFlagService.js";
 
 export class AlreadyProcessedMatchError extends Error {
   constructor(matchId: string) {
@@ -611,42 +617,11 @@ async function upsertItemSoloStats(tx: any, participants: ParsedParticipantDto[]
 
 /** Items par slot d'achat (Item 1..5, bottes en slot 0) — colonnes de la page champion. */
 async function upsertItemOrderStats(tx: any, participants: ParsedParticipantDto[]): Promise<void> {
-  const rows: Array<{ keys: unknown[]; sums: number[] }> = [];
-  for (const participant of participants) {
-    const { championTransform } = championTransformFields(participant);
-    const win = participantWinCount(participant);
-    for (const { slot, itemId, timestampMs } of buildItemSlots(participant.items)) {
-      rows.push({
-        keys: [
-          participant.patch,
-          participant.role,
-          participant.rankTier,
-          participant.region,
-          participant.championId,
-          championTransform,
-          participant.otp === true,
-          slot,
-          itemId,
-        ],
-        sums: [1, win, timestampMs],
-      });
-    }
-  }
   await runAdditiveUpsert(tx, {
-    table: "champion_item_order_stats",
-    keyColumns: [
-      "patch",
-      "role",
-      "rank_tier",
-      "region",
-      "champion_id",
-      "champion_transform",
-      "otp",
-      "slot",
-      "item_id",
-    ],
-    sumColumns: ["count_game", "count_win", "sum_timestamp_ms"],
-    rows,
+    table: ITEM_ORDER_TABLE,
+    keyColumns: ITEM_ORDER_KEY_COLUMNS,
+    sumColumns: ITEM_ORDER_SUM_COLUMNS,
+    rows: itemOrderStatsRows(participants),
   });
 }
 
@@ -1404,15 +1379,8 @@ async function upsertChampionJunglePath(tx: any, participants: ParsedParticipant
   }
 }
 
-export async function runAggregationTransaction(payload: IngestionJobData): Promise<void> {
-  const matchId = String(payload.teamStats.matchId ?? "").trim();
-  if (payload.participants.length === 0) {
-    throw new Error("aggregation_empty_participants");
-  }
-  if (matchId && (await isMatchAlreadyAggregated(matchId))) {
-    throw new AlreadyProcessedMatchError(matchId);
-  }
-
+/** Normalise région / rôle / rang et pose les flags OTP, comme avant chaque agrégation. */
+export async function normalizeAggregationPayload(payload: IngestionJobData): Promise<void> {
   payload.teamStats.region = normalizePlatformRegion(payload.teamStats.region);
   payload.teamStats.rankTier = normalizeLolRankTier(payload.teamStats.rankTier);
   for (const participant of payload.participants) {
@@ -1423,7 +1391,19 @@ export async function runAggregationTransaction(payload: IngestionJobData): Prom
       participant.rankTierValue = normalizeLolRankTier(participant.rankTierValue);
     }
   }
-  applyOtpFlags(payload, await loadOtpPuuids(payload.participants.map((p) => p.puuid)));
+  applyOtpFlags(payload, await loadOtpKeys(payload.participants.map((p) => p.puuid)));
+}
+
+export async function runAggregationTransaction(payload: IngestionJobData): Promise<void> {
+  const matchId = String(payload.teamStats.matchId ?? "").trim();
+  if (payload.participants.length === 0) {
+    throw new Error("aggregation_empty_participants");
+  }
+  if (matchId && (await isMatchAlreadyAggregated(matchId))) {
+    throw new AlreadyProcessedMatchError(matchId);
+  }
+
+  await normalizeAggregationPayload(payload);
 
   await sql.begin(async (tx) => {
     await upsertPlayersFromParticipants(tx, payload.participants);
@@ -1435,6 +1415,8 @@ export async function runAggregationTransaction(payload: IngestionJobData): Prom
     await upsertItemSetStats(tx, payload.participants);
     await upsertItemSoloStats(tx, payload.participants);
     await upsertItemOrderStats(tx, payload.participants);
+    const pool = playerChampionPoolUpsertFor(payload.participants, { shadowPass: isScopedSqlClient() });
+    if (pool) await tx.unsafe(pool.query, pool.params as never[]);
     await upsertRuneStats(tx, payload.participants);
     await upsertSummonerSpellStats(tx, payload.participants);
     await upsertBansByBanner(tx, payload.participants);

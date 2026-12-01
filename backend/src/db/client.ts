@@ -95,3 +95,8 @@ export async function healthCheck(): Promise<boolean> {
     return false;
   }
 }
+
+/** true quand `sql` est redirigé (withSqlClient), ex. passage fantôme de réagrégation. */
+export function isScopedSqlClient(): boolean {
+  return scopedSql.getStore() != null;
+}

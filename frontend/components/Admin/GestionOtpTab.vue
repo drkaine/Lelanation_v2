@@ -32,6 +32,19 @@
           />
           <span class="text-xs text-text/70">{{ t('gestion.otp.minGamesNote') }}</span>
         </label>
+        <label class="flex flex-col gap-1 text-sm">
+          {{ t('gestion.otp.patchWindow') }}
+          <input
+            v-model.number="settings.patchWindow"
+            type="number"
+            min="1"
+            :max="MAX_PATCH_WINDOW"
+            step="1"
+            class="rounded border border-primary/30 bg-background px-2 py-1"
+            :disabled="busy"
+          />
+          <span class="text-xs text-text/70">{{ t('gestion.otp.patchWindowNote') }}</span>
+        </label>
       </div>
       <p
         v-if="message"
@@ -57,6 +70,7 @@
 import { useUserSession } from '~/composables/useUserSession'
 import {
   DEFAULT_OTP_SETTINGS,
+  MAX_PATCH_WINDOW,
   otpSettingsValid,
   parseOtpSettings,
   type OtpSettings,

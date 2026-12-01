@@ -12,7 +12,7 @@ import type { StatisticsMobileSortOption } from '~/components/statistics/Statist
 import {
   formatItemGoldEfficiency,
   getItemGoldEfficiency,
-  getItemGoldValue,
+  getItemTableGold,
 } from '~/utils/formatItemStats'
 import { matchesItemSearch } from '~/utils/multilingualEntitySearch'
 import { useToggleSet } from '~/composables/useToggleSet'
@@ -83,7 +83,7 @@ const baseRows = computed<TableRow[]>(() => {
         type: classifyItemType(item),
         deltaPick: null,
         deltaWin: null,
-        goldValue: item ? getItemGoldValue(item) : null,
+        goldValue: getItemTableGold(item),
         goldEfficiency: item ? getItemGoldEfficiency(item) : null,
       })
     }

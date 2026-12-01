@@ -182,7 +182,7 @@ export function resetOtpCompareCache(): void {
   inflight.clear();
 }
 
-const GROUP_EXPR = `CASE WHEN EXISTS (SELECT 1 FROM otp_players o WHERE o.puuid = pa.puuid) THEN 'otp' ELSE 'others' END`;
+const GROUP_EXPR = `CASE WHEN EXISTS (SELECT 1 FROM otp_players o WHERE o.puuid = pa.puuid AND o.champion_id = pa.champion_id) THEN 'otp' ELSE 'others' END`;
 
 async function compute(versions: readonly string[]): Promise<OtpCompare> {
   const patch = teamMiscPatchSql('m.patch', versions);
@@ -203,13 +203,14 @@ async function compute(versions: readonly string[]): Promise<OtpCompare> {
       GROUP BY 1, pa.champion_id`),
     // Tier courant = dernier relevé du balayage des rangs ; agrégé, aucun joueur renvoyé.
     queryRawUnsafe<OtpPopulationRow[]>(`
-      WITH latest AS (
+      WITH otp AS (SELECT DISTINCT puuid FROM otp_players),
+      latest AS (
         SELECT DISTINCT ON (h.puuid) h.puuid, h.rank_tier::text AS tier
-        FROM player_rank_history h JOIN otp_players o ON o.puuid = h.puuid
+        FROM player_rank_history h JOIN otp o ON o.puuid = h.puuid
         ORDER BY h.puuid, h.date DESC
       )
       SELECT p.region::text AS region, l.tier, COUNT(*) AS players
-      FROM otp_players o JOIN players p ON p.puuid = o.puuid LEFT JOIN latest l ON l.puuid = o.puuid
+      FROM otp o JOIN players p ON p.puuid = o.puuid LEFT JOIN latest l ON l.puuid = o.puuid
       GROUP BY 1, 2`),
   ]);
   return buildOtpCompare(groupRows, championRows, populationRows);
