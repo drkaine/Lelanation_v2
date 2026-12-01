@@ -30,6 +30,11 @@ function ident(name: string): string {
   return name;
 }
 
+/** Colonne quotée : certaines portent un nom réservé (`order` dans item_tier_daily_snapshots). */
+function column(name: string): string {
+  return `"${ident(name)}"`;
+}
+
 /** DDL des tables fantômes : mêmes colonnes, partitions, contraintes et noms d'index que public. */
 export function buildShadowDdl(tables: readonly AggregateTableCatalog[]): string[] {
   const ddl = [`DROP SCHEMA IF EXISTS ${SHADOW_SCHEMA} CASCADE`, `CREATE SCHEMA ${SHADOW_SCHEMA}`];
@@ -68,7 +73,7 @@ export function buildPreserveFrozenSql(tables: readonly AggregateTableCatalog[])
   ];
   for (const t of tables) {
     const name = ident(t.name);
-    const cols = t.columns.map(ident).join(", ");
+    const cols = t.columns.map(column).join(", ");
     if (t.columns.includes("patch")) {
       out.push(
         `INSERT INTO ${SHADOW_SCHEMA}.${name} (${cols}) SELECT ${cols} FROM public.${name} ` +

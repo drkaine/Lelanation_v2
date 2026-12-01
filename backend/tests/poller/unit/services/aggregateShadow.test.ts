@@ -147,14 +147,20 @@ describe('réagrégation : agrégats des patchs sans données brutes complètes 
 
   it('copie les lignes des patchs figés, colonnes explicites (pas les colonnes générées)', () => {
     expect(stmts).toContain(
-      'INSERT INTO agg_shadow.champion_stats (patch, role, count_game) SELECT patch, role, count_game FROM public.champion_stats WHERE patch IN (SELECT patch FROM agg_shadow._frozen_patches)',
+      'INSERT INTO agg_shadow.champion_stats ("patch", "role", "count_game") SELECT "patch", "role", "count_game" FROM public.champion_stats WHERE patch IN (SELECT patch FROM agg_shadow._frozen_patches)',
     );
   });
 
   it('match_aggregated : matchs des patchs figés et matchs purgés restent marqués (pas de double comptage)', () => {
     const ma = stmts.find((x) => x.startsWith('INSERT INTO agg_shadow.match_aggregated'));
-    expect(ma).toMatch(/SELECT riot_match_id, aggregated_at FROM public\.match_aggregated a WHERE NOT EXISTS/);
+    expect(ma).toMatch(/SELECT "riot_match_id", "aggregated_at" FROM public\.match_aggregated a WHERE NOT EXISTS/);
     expect(ma).toMatch(/m\.patch NOT IN \(SELECT patch FROM agg_shadow\._frozen_patches\)/);
+  });
+
+  it('colonne au nom réservé (order) quotée : sinon erreur de syntaxe au recalcul OTP', () => {
+    const items: AggregateTableCatalog = { ...plain, name: 'item_tier_daily_snapshots', columns: ['patch', 'order', 'item_id'] };
+    const ins = buildPreserveFrozenSql([items]).find((x) => x.includes('item_tier_daily_snapshots'));
+    expect(ins).toContain('("patch", "order", "item_id") SELECT "patch", "order", "item_id" FROM public.item_tier_daily_snapshots');
   });
 
   it('jamais de DELETE ni TRUNCATE', () => {
