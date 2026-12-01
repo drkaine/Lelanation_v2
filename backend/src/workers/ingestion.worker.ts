@@ -20,6 +20,7 @@ import {
   normalizeParticipantRankTier,
 } from "./match-rank-readiness.js";
 import { buildStarterLegendaryOrderByItemId } from "../parsers/itemOrderSnapshot.js";
+import { buildItemSlots } from "../parsers/itemSlots.js";
 import {
   buildGameOrderItemsJson,
   buildOrderItemsGenericMergeSqlExpr,
@@ -604,6 +605,47 @@ async function upsertItemSoloStats(tx: any, participants: ParsedParticipantDto[]
       "count_win",
       "sum_timestamp_ms",
     ],
+    rows,
+  });
+}
+
+/** Items par slot d'achat (Item 1..5, bottes en slot 0) — colonnes de la page champion. */
+async function upsertItemOrderStats(tx: any, participants: ParsedParticipantDto[]): Promise<void> {
+  const rows: Array<{ keys: unknown[]; sums: number[] }> = [];
+  for (const participant of participants) {
+    const { championTransform } = championTransformFields(participant);
+    const win = participantWinCount(participant);
+    for (const { slot, itemId, timestampMs } of buildItemSlots(participant.items)) {
+      rows.push({
+        keys: [
+          participant.patch,
+          participant.role,
+          participant.rankTier,
+          participant.region,
+          participant.championId,
+          championTransform,
+          participant.otp === true,
+          slot,
+          itemId,
+        ],
+        sums: [1, win, timestampMs],
+      });
+    }
+  }
+  await runAdditiveUpsert(tx, {
+    table: "champion_item_order_stats",
+    keyColumns: [
+      "patch",
+      "role",
+      "rank_tier",
+      "region",
+      "champion_id",
+      "champion_transform",
+      "otp",
+      "slot",
+      "item_id",
+    ],
+    sumColumns: ["count_game", "count_win", "sum_timestamp_ms"],
     rows,
   });
 }
@@ -1392,6 +1434,7 @@ export async function runAggregationTransaction(payload: IngestionJobData): Prom
     await upsertSpellOrderStats(tx, payload.participants);
     await upsertItemSetStats(tx, payload.participants);
     await upsertItemSoloStats(tx, payload.participants);
+    await upsertItemOrderStats(tx, payload.participants);
     await upsertRuneStats(tx, payload.participants);
     await upsertSummonerSpellStats(tx, payload.participants);
     await upsertBansByBanner(tx, payload.participants);

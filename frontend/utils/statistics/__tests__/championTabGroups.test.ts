@@ -15,7 +15,7 @@ describe('championTabGroups', () => {
   it('covers every champion tab exactly once', () => {
     const all = CHAMPION_TAB_GROUPS.flatMap(g => g.tabs)
     expect(new Set(all).size).toBe(all.length)
-    expect(all).toHaveLength(13)
+    expect(all).toHaveLength(14)
   })
   it('finds the group of a tab', () => {
     expect(championTabGroupOf('spells')).toBe('build')
@@ -25,7 +25,7 @@ describe('championTabGroups', () => {
     expect(championTabGroupOf('jungle')).toBe('jungle')
   })
   it('gives the sub tabs of a group, first is default', () => {
-    expect(championTabsInGroup('build')[0]).toBe('runes')
+    expect(championTabsInGroup('build')[0]).toBe('items')
     expect(championTabsInGroup('overview')).toEqual(['overview'])
   })
   it('stats = maquette 27 : combat & rôles, objectifs, vision & pings, soins & dégâts', () => {

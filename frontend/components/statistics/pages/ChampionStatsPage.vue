@@ -1552,6 +1552,27 @@
                 <ChampionMiscTab :data="championMiscData" :pending="championMiscPending" />
               </div>
               <div
+                v-if="activeChampionTab === 'items'"
+                id="champion-tab-panel-items"
+                role="tabpanel"
+                class="champion-tab-panel p-4 max-lg:px-3 max-lg:py-3"
+              >
+                <ChampionItemSlotsTab
+                  :data="championItemSlotsData"
+                  :pending="championItemSlotsPending"
+                  :item-name="_itemName"
+                  :item-image="itemSlotImage"
+                />
+                <div class="mt-4">
+                  <ChampionDurationByTierCharts
+                    :duration-data="championDurationData"
+                    :trend-points="[]"
+                    :filter-rank="filterRank"
+                    :pending="championItemSlotsPending"
+                  />
+                </div>
+              </div>
+              <div
                 v-if="activeChampionTab === 'builds'"
                 id="champion-tab-panel-builds"
                 role="tabpanel"
@@ -1624,6 +1645,9 @@ import type { MatchupDetailTabId } from '~/components/statistics/ChampionMatchup
 import type { SynergyExtRow } from '~/components/statistics/ChampionSynergyTab.vue'
 import type { ChampionObjectivesSummary } from '~/components/statistics/ChampionObjectivesTab.vue'
 import type { ChampionMiscSummary } from '~/components/statistics/ChampionMiscTab.vue'
+import type { ItemSlotsResponse } from '~/utils/statistics/itemSlotColumns'
+import type { ChampionDurationByTierData } from '~/composables/statistics/useChampionDurationByTierCharts'
+import ChampionDurationByTierCharts from '~/components/statistics/ChampionDurationByTierCharts.vue'
 import { trendCardsForFocus, type TrendFocus } from '~/utils/statistics/trendFocus'
 import type { ChampionDashboardSummary } from '~/components/statistics/ChampionDashboardTab.vue'
 import type { ChampionPingsSummary } from '~/components/statistics/ChampionPingsTab.vue'
@@ -2335,6 +2359,9 @@ const championMiscData = ref<ChampionMiscSummary | null>(null)
 const championDashboardData = ref<ChampionDashboardSummary | null>(null)
 const championDashboardPending = ref(false)
 const championMiscPending = ref(false)
+const championItemSlotsData = ref<ItemSlotsResponse | null>(null)
+const championItemSlotsPending = ref(false)
+const championDurationData = ref<ChampionDurationByTierData | null>(null)
 const championPingsData = ref<ChampionPingsSummary | null>(null)
 const championPingsBaselineData = ref<ChampionPingsSummary | null>(null)
 const championPingsPending = ref(false)
@@ -2700,6 +2727,7 @@ const activeChampionTab = ref<
   | 'pings'
   | 'vision'
   | 'misc'
+  | 'items'
   | 'builds'
   | 'jungle'
   | 'maps'
@@ -2716,6 +2744,7 @@ type ChampionTabId =
   | 'pings'
   | 'vision'
   | 'misc'
+  | 'items'
   | 'builds'
   | 'jungle'
   | 'maps'
@@ -2732,6 +2761,7 @@ const championTabLoaded = ref<Record<ChampionTabId, boolean>>({
   pings: false,
   vision: false,
   misc: false,
+  items: false,
   builds: false,
   jungle: false,
   maps: false,
@@ -2748,6 +2778,7 @@ const championTabs = [
   { id: 'pings' as const, label: 'statisticsPage.tabPings' },
   { id: 'vision' as const, label: 'statisticsPage.championStatsTabVisionPings' },
   { id: 'misc' as const, label: 'statisticsPage.championStatsTabHealDamage' },
+  { id: 'items' as const, label: 'statisticsPage.championStatsTabItems' },
   { id: 'builds' as const, label: 'statisticsPage.championStatsTabBuilds' },
   { id: 'jungle' as const, label: 'statisticsPage.championStatsTabJungle' },
   { id: 'maps' as const, label: 'statisticsPage.championStatsTabMaps' },
@@ -2800,6 +2831,7 @@ function resetChampionTabLoadState(): void {
     pings: false,
     vision: false,
     misc: false,
+    items: false,
     jungle: false,
     maps: false,
     builds: false,
@@ -3340,6 +3372,32 @@ async function loadChampionDashboard() {
   }
 }
 
+async function loadChampionItemSlots() {
+  if (!championId.value) return
+  championItemSlotsPending.value = true
+  try {
+    const [slots, duration] = await Promise.all([
+      statsFetch<ItemSlotsResponse>(
+        apiUrl(`/api/stats/champions/${championId.value}/item-slots${overviewQueryParams()}`)
+      ).catch(() => null),
+      statsFetch<ChampionDurationByTierData>(
+        apiUrl(
+          `/api/stats/champions/${championId.value}/duration-winrate-by-tier${overviewQueryParams()}`
+        )
+      ).catch(() => null),
+    ])
+    championItemSlotsData.value = slots
+    championDurationData.value = duration
+  } finally {
+    championItemSlotsPending.value = false
+  }
+}
+
+function itemSlotImage(itemId: number): string {
+  const img = _itemImageName(itemId)
+  return img ? _getItemImageUrl(gameVersion.value, img) : ''
+}
+
 async function loadChampionMisc() {
   if (!championId.value) return
   championMiscPending.value = true
@@ -3507,6 +3565,11 @@ async function loadChampionDataForTab(tab: ChampionTabId, force = false): Promis
   if (tab === 'misc') {
     await loadChampionMisc()
     markChampionTabLoaded('misc')
+    return
+  }
+  if (tab === 'items') {
+    await loadChampionItemSlots()
+    markChampionTabLoaded('items')
     return
   }
   if (tab === 'builds') markChampionTabLoaded('builds')
@@ -3972,7 +4035,7 @@ const ovPending = computed(
   () => championSpellsPending.value || buildsPending.value || matchupsExtPending.value
 )
 function onOverviewGoTab(tab: 'spells' | 'items' | 'matchups'): void {
-  activeChampionTab.value = tab === 'items' ? 'dashboard' : tab
+  activeChampionTab.value = tab
 }
 
 watch(

@@ -35,7 +35,7 @@ vi.mock('../../../../src/services/OtpFlagService.js', async (orig) => ({
 
 const AGGREGATE_TABLES = [
   'botlane_duo_vs_duo_stats', 'champion_bans_by_banner', 'champion_bucket', 'champion_duo_role_stats',
-  'champion_item_set_stats', 'champion_item_solo_stats', 'champion_jungle_path', 'champion_pick_order',
+  'champion_item_order_stats', 'champion_item_set_stats', 'champion_item_solo_stats', 'champion_jungle_path', 'champion_pick_order',
   'champion_runes_solo_stats', 'champion_runes_stats', 'champion_shard_solo_stats', 'champion_spell_stats',
   'champion_stats', 'champion_summoner_spell_pair_stats', 'champion_summoner_spells',
   'champion_tier_daily_snapshots', 'champion_vs_stats', 'item_tier_daily_snapshots', 'match_outcome_stats',
@@ -80,5 +80,14 @@ describe('agrégation : colonne otp dans chaque upsert d’agrégat', () => {
     await runAggregationTransaction(buildMatch('EUW1_3'));
     const champ = aggregateInserts().find((i) => i.table === 'champion_stats');
     expect(champ?.values).not.toContain(true);
+  });
+
+  it('items par slot : upsert champion_item_order_stats (slot 1 = 3031, bottes 3006 en slot 0)', async () => {
+    const { runAggregationTransaction } = await import('../../../../src/workers/ingestion.worker.js');
+    await runAggregationTransaction(buildMatch('EUW1_4'));
+    const order = aggregateInserts().find((i) => i.table === 'champion_item_order_stats');
+    expect(order?.text).toMatch(/ON CONFLICT\s*\([^)]*\bslot\b[^)]*\bitem_id\b/);
+    expect(order?.values).toEqual(expect.arrayContaining([1, 3031, 0, 3006]));
+    expect(order?.values).not.toContain(1055);
   });
 });

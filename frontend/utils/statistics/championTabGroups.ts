@@ -1,5 +1,6 @@
 export type ChampionTabId =
   | 'overview'
+  | 'items'
   | 'dashboard'
   | 'matchups'
   | 'synergy'
@@ -29,7 +30,11 @@ export const CHAMPION_TAB_GROUPS: readonly ChampionTabGroup[] = [
     label: 'statisticsPage.championGroupOverview',
     tabs: ['overview'],
   },
-  { id: 'build', label: 'statisticsPage.championGroupBuild', tabs: ['runes', 'skills', 'spells'] },
+  {
+    id: 'build',
+    label: 'statisticsPage.championGroupBuild',
+    tabs: ['items', 'runes', 'skills', 'spells'],
+  },
   {
     id: 'matchups',
     label: 'statisticsPage.championGroupMatchups',

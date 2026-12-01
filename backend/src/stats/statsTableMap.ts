@@ -15,6 +15,7 @@ const LOGICAL_TO_PHYSICAL: Record<string, string> = {
   agg_champion_runes_solo_stats: 'champion_runes_solo_stats',
   agg_champion_shard_solo_stats: 'champion_shard_solo_stats',
   agg_champion_item_stats: 'champion_item_set_stats',
+  agg_champion_item_order_stats: 'champion_item_order_stats',
   agg_champion_item_solo_stats: 'champion_item_solo_stats',
   agg_champion_item_starter_set_stats: 'champion_item_set_stats',
   agg_champion_summoner_spell_pair_stats: 'champion_summoner_spell_pair_stats',

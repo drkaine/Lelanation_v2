@@ -7,6 +7,7 @@ import { otpParam, regionParam, runWithStatsRegion } from '../stats/statsRegion.
 import { Router, Request, Response } from 'express'
 import { RiotStatsAggregator } from '../services/RiotStatsAggregator.js'
 import { getBuildsByChampion } from '../services/StatsBuildsService.js'
+import { getItemSlotsByChampion } from '../services/StatsItemSlotsService.js'
 import {
   getRunesByChampion,
   getRuneStatsByChampion,
@@ -983,6 +984,13 @@ getChampionRoute('/duration-winrate-by-tier', async (req, res, championId) => {
     return res.status(200).json({ series: [] })
   }
   return res.json(data)
+}, { error: 'Invalid championId' })
+
+/** GET /api/stats/champions/:championId/item-slots — colonnes Item 1, Bottes, Item 2..5. */
+getChampionRoute('/item-slots', async (req, res, championId) => {
+  const { version, rankTier, role } = statsFilters(req.query)
+  const data = await getItemSlotsByChampion({ championId, patch: version, rankTier, role })
+  return res.json(data ?? { totalGames: 0, slots: [] })
 }, { error: 'Invalid championId' })
 
 /** GET /api/stats/champions/:championId/builds */
