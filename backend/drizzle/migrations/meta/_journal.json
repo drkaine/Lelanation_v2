@@ -400,6 +400,13 @@
       "when": 1752153600000,
       "tag": "0056_player_champion_pool",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1752240000000,
+      "tag": "0057_champion_enemy_role_stats",
+      "breakpoints": true
     }
   ]
 }

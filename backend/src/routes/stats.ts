@@ -19,6 +19,8 @@ import {
   getChampionMatchupsExportRows,
 } from '../services/StatsChampionMatchupsExtendedService.js'
 import { getChampionSynergyExtendedTable } from '../services/StatsChampionSynergyExtendedService.js'
+import { getDraftData } from '../services/StatsDraftService.js'
+import { draftVersions } from '../services/statsDraftPack.js'
 import {
   getTierListByLane,
   getMatchupDetailsByChampion,
@@ -1288,6 +1290,24 @@ router.get('/meta-chart-bootstrap', async (req: Request, res: Response) => {
 })
 
 /** GET /api/stats/tier-list - Lolalytics-style tier list (one row per champion, all ranks + optional highElo). Query: ?patch=16.4 (optional; if omitted uses latest patch in DB)&platformId=EUW1&rankTier=all */
+/** GET /api/stats/draft — winrates, synergies alliées et affrontements croisés (outil de draft). */
+router.get('/draft', async (req: Request, res: Response) => {
+  res.set('Cache-Control', `public, max-age=${STATS_CACHE_MAX_AGE * 10}`)
+  // Aucun patch → tous les patchs.
+  const versions = draftVersions((req.query.patch ?? req.query.version) as string | string[] | undefined)
+  const rankTierList = rankTierParam(req.query.rankTier)
+  const rankTier = !rankTierList || rankTierList.includes('ALL') ? null : rankTierList
+  const minGames = req.query.minGames != null ? parseInt(String(req.query.minGames), 10) : 20
+  try {
+    const data = await getDraftData({ versions, rankTier, minGames: Number.isFinite(minGames) ? minGames : 20 })
+    return res.json(data)
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err)
+    console.error('[stats] draft failed', { versions, message })
+    return res.status(500).json({ error: 'Draft failed', message })
+  }
+})
+
 router.get('/tier-list', async (req: Request, res: Response) => {
   res.set('Cache-Control', `public, max-age=${STATS_CACHE_MAX_AGE}`)
   const patch = resolvePatchFromQuery(req.query.patch, req.query.version) ?? undefined

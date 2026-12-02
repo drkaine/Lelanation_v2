@@ -8,6 +8,7 @@ const LOGICAL_TO_PHYSICAL: Record<string, string> = {
   agg_team_bucket: 'champion_bucket',
   agg_champion_damage_stats: 'champion_stats',
   agg_champion_duo_role_stats: 'champion_duo_role_stats',
+  agg_champion_enemy_role_stats: 'champion_enemy_role_stats',
   agg_champion_participant_stats: 'champion_stats',
   agg_champion_spells_stats: 'champion_spell_stats',
   agg_champion_summoner_spells: 'champion_summoner_spells',

@@ -1,3 +1,4 @@
+import { buildEnemyRoleRows, buildEnemyRoleUpsert } from "./enemyRoleAggregation.js";
 import type { Job } from "bullmq";
 import { NEXT_POLL_AFTER_GAME_SQL, pollDelaySql } from '../poll-orchestration/pollYield.js';
 import { config } from "../config/index.js";
@@ -1411,6 +1412,8 @@ export async function runAggregationTransaction(payload: IngestionJobData): Prom
     await upsertChampionStats(tx, payload.participants);
     await upsertChampionVsStats(tx, payload.participants);
     await upsertChampionDuoRoleStats(tx, payload.participants);
+    const enemy = buildEnemyRoleUpsert(buildEnemyRoleRows(payload.participants));
+    if (enemy) await tx.unsafe(enemy.query, enemy.params as never[]);
     await upsertSpellOrderStats(tx, payload.participants);
     await upsertItemSetStats(tx, payload.participants);
     await upsertItemSoloStats(tx, payload.participants);

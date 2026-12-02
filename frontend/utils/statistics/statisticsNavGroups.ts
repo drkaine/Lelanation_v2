@@ -3,6 +3,7 @@ import type { StatisticsMainTab } from '~/stores/StatisticsUiStore'
 export type StatisticsNavGroupId =
   | 'overview'
   | 'tierList'
+  | 'draft'
   | 'champions'
   | 'teamObjectives'
   | 'bans'
@@ -29,6 +30,12 @@ export const STATISTICS_NAV_GROUPS: readonly StatisticsNavGroup[] = [
     labelKey: 'statisticsPage.navTierList',
     tabs: [],
     route: '/statistics/tier-list',
+  },
+  {
+    id: 'draft',
+    labelKey: 'statisticsPage.navDraft',
+    tabs: [],
+    route: '/statistics/draft',
   },
   {
     id: 'champions',

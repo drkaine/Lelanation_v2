@@ -25,6 +25,7 @@ export const AGGREGATE_TABLES = [
   "champion_stats",
   "champion_vs_stats",
   "champion_duo_role_stats",
+  "champion_enemy_role_stats",
   "champion_spell_stats",
   "champion_item_set_stats",
   "champion_item_order_stats",

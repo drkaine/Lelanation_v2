@@ -107,7 +107,7 @@ function patchVersionSqlPredicate(alias: string, p: string): string {
 
 /** Tables d'agrégats portant la colonne `otp` (migration 0052). */
 const OTP_AGG_TABLES: ReadonlySet<string> = new Set([
-  'botlane_duo_vs_duo_stats', 'champion_bans_by_banner', 'champion_bucket', 'champion_duo_role_stats',
+  'botlane_duo_vs_duo_stats', 'champion_bans_by_banner', 'champion_bucket', 'champion_duo_role_stats', 'champion_enemy_role_stats',
   'champion_item_order_stats', 'champion_item_set_stats', 'champion_item_solo_stats', 'champion_jungle_path', 'champion_pick_order',
   'champion_runes_solo_stats', 'champion_runes_stats', 'champion_shard_solo_stats', 'champion_spell_stats',
   'champion_stats', 'champion_summoner_spell_pair_stats', 'champion_summoner_spells',
