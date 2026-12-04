@@ -745,7 +745,7 @@ onMounted(async () => {
   text-transform: uppercase;
 }
 .draft-ally {
-  color: var(--color-blue-400, #60a5fa);
+  color: rgb(37 99 235);
 }
 .draft-enemy {
   color: var(--color-red-400, #f87171);
