@@ -633,7 +633,7 @@ async function upsertItemOrderStats(tx: any, participants: ParsedParticipantDto[
 }
 
 /** Chemin d'achat × adversaire direct, avec sommes de lane — verrou d'item + profil de lane. */
-async function upsertItemPathStats(tx: any, participants: ParsedParticipantDto[]): Promise<void> {
+export async function upsertItemPathStats(tx: any, participants: ParsedParticipantDto[]): Promise<void> {
   await runAdditiveUpsert(tx, {
     table: ITEM_PATH_TABLE,
     keyColumns: ITEM_PATH_KEY_COLUMNS,

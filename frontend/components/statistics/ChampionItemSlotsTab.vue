@@ -181,16 +181,56 @@
             <li v-if="!col.items.length" class="is-row-empty">—</li>
           </ul>
         </section>
+        <section v-for="card in acrossCards" :key="card.key" class="is-col">
+          <h3 class="is-head">{{ t(`statisticsPage.itemCardSection.${card.key}`) }}</h3>
+          <ul class="is-list" :class="{ 'is-list-pending': pathPending }">
+            <li v-for="it in card.items" :key="it.itemId">
+              <div class="is-row">
+                <img
+                  v-if="itemImage(it.itemId)"
+                  :src="itemImage(it.itemId)"
+                  :alt="itemName(it.itemId) ?? String(it.itemId)"
+                  :title="itemName(it.itemId) ?? String(it.itemId)"
+                  class="is-icon"
+                  width="36"
+                  height="36"
+                  loading="lazy"
+                />
+                <span v-else class="is-icon is-icon-empty">{{ it.itemId }}</span>
+                <dl class="is-stats">
+                  <div>
+                    <dt>{{ t('statisticsPage.itemSlotWr') }}</dt>
+                    <dd :class="wrClass(it.winrate)">{{ it.winrate.toFixed(1) }}</dd>
+                  </div>
+                  <div>
+                    <dt>{{ t('statisticsPage.itemSlotPr') }}</dt>
+                    <dd>{{ it.pickrate.toFixed(1) }}</dd>
+                  </div>
+                  <div>
+                    <dt>{{ t('statisticsPage.itemSlotGames') }}</dt>
+                    <dd>{{ it.games.toLocaleString(locale) }}</dd>
+                  </div>
+                </dl>
+              </div>
+            </li>
+            <li v-if="!card.items.length" class="is-row-empty">—</li>
+          </ul>
+        </section>
       </div>
       <div v-if="mode === 'order' && fetchPath" class="is-lockbar">
         <span>{{
-          locked.length || opponent
+          hasItemLock(locked) || opponent
             ? t('statisticsPage.itemLockActive', {
                 games: (pathData?.lockedGames ?? 0).toLocaleString(locale),
               })
             : t('statisticsPage.itemLockHint')
         }}</span>
-        <button v-if="locked.length || opponent" type="button" class="is-reset" @click="resetLock">
+        <button
+          v-if="hasItemLock(locked) || opponent"
+          type="button"
+          class="is-reset"
+          @click="resetLock"
+        >
           {{ t('statisticsPage.itemLockReset') }}
         </button>
       </div>
@@ -271,10 +311,14 @@ import {
   type ItemSlotsResponse,
 } from '~/utils/statistics/itemSlotColumns'
 import {
+  hasItemLock,
   itemPathQuery,
+  itemsAcrossSlots,
   laneBadges,
   mergeLockedColumns,
+  popularAndWinning,
   toggleItemLock,
+  type ItemLock,
   type ItemPathResponse,
 } from '~/utils/statistics/itemPathLock'
 
@@ -295,13 +339,27 @@ const { t, locale } = useI18n()
 
 const columns = computed(() => props.data?.slots ?? [])
 
-const locked = ref<number[]>([])
+const locked = ref<ItemLock>([])
 const opponent = ref<number | null>(null)
 const pathData = ref<ItemPathResponse | null>(null)
 const pathPending = ref(false)
 let pathRequest = 0
 
 const lockColumns = computed(() => mergeLockedColumns(columns.value, pathData.value, locked.value))
+/** Cartes en plus : items tous slots confondus (suivent le verrou / l'adversaire). */
+const acrossCards = computed(() => {
+  const filtered =
+    (hasItemLock(locked.value) || opponent.value !== null) && (pathData.value?.lockedGames ?? 0) > 0
+  const total = filtered ? (pathData.value?.lockedGames ?? 0) : (props.data?.totalGames ?? 0)
+  const { popular, winning } = popularAndWinning(itemsAcrossSlots(lockColumns.value, total), {
+    limit: 8,
+    minShare: 0.02,
+  })
+  return [
+    { key: 'popular', items: popular },
+    { key: 'winning', items: winning },
+  ]
+})
 const opponents = computed(() => pathData.value?.opponents ?? [])
 
 async function loadPath() {

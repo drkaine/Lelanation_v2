@@ -29,8 +29,10 @@ export type ItemPathOpponent = {
   lane: ItemPathLane
   laneScore: number
 }
+export type ItemLock = (number | null)[]
+
 export type ItemPathResponse = {
-  locked: number[]
+  locked: ItemLock
   opponentChampionId: number | null
   lockedGames: number
   slots: ItemPathColumn[]
@@ -40,44 +42,57 @@ export type ItemPathResponse = {
 export type LockColumnItem = ItemPathItem & { locked: boolean }
 export type LockColumn = { slot: number; index: number; lockable: boolean; items: LockColumnItem[] }
 
-/** Clic sur l'item `itemId` de la colonne `index` (ordre d'affichage). */
-export function toggleItemLock(locked: readonly number[], index: number, itemId: number): number[] {
-  if (index < locked.length) {
-    const head = locked.slice(0, index)
-    return locked[index] === itemId ? head : [...head, itemId]
-  }
-  if (index === locked.length && index < ITEM_LOCK_MAX) return [...locked, itemId]
-  return [...locked]
+/** Clic sur l'item `itemId` de la colonne `index` : verrouille, remplace ou libère cette colonne seule. */
+export function toggleItemLock(
+  locked: readonly (number | null)[],
+  index: number,
+  itemId: number
+): ItemLock {
+  if (index < 0 || index >= ITEM_LOCK_MAX) return [...locked]
+  const next: ItemLock = Array.from(
+    { length: Math.max(locked.length, index + 1) },
+    (_v, i) => locked[i] ?? null
+  )
+  next[index] = locked[index] === itemId ? null : itemId
+  while (next.length > 0 && next[next.length - 1] === null) next.pop()
+  return next
 }
 
-export function itemPathQuery(locked: readonly number[], opponent: number | null): string {
+export function hasItemLock(locked: readonly (number | null)[]): boolean {
+  return locked.some(id => id !== null)
+}
+
+export function itemPathQuery(locked: readonly (number | null)[], opponent: number | null): string {
   const p = new URLSearchParams()
-  if (locked.length) p.set('path', locked.join(','))
+  if (hasItemLock(locked))
+    p.set('path', locked.map(id => (id === null ? '' : String(id))).join(','))
   if (opponent && opponent > 0) p.set('opponent', String(opponent))
   return p.toString()
 }
 
-/** Sans clic : colonnes de base. Verrou/adversaire : verrouillées figées, suivantes depuis le chemin. */
+/** Sans clic : colonnes de base. Verrou/adversaire : verrouillées figées, autres depuis le chemin. */
 export function mergeLockedColumns(
   base: readonly ItemSlotColumn[],
   pathData: ItemPathResponse | null,
-  locked: readonly number[]
+  locked: readonly (number | null)[]
 ): LockColumn[] {
   const conditional =
     pathData !== null &&
-    (locked.length > 0 || pathData.opponentChampionId !== null) &&
+    (hasItemLock(locked) || pathData.opponentChampionId !== null) &&
     (pathData.slots.length > 0 || pathData.lockedGames > 0)
   return base.map((col, index) => {
-    const lockable = index <= locked.length && index < ITEM_LOCK_MAX
-    const lockedId = index < locked.length ? locked[index] : undefined
+    const lockedId = locked[index] ?? null
+    const baseTime = new Map(col.items.map(it => [it.itemId, it.avgTimestampMs]))
     const source: ItemPathItem[] =
-      conditional && index >= locked.length
-        ? (pathData.slots.find(c => c.slot === col.slot)?.items ?? [])
+      conditional && lockedId === null
+        ? (pathData.slots.find(c => c.slot === col.slot)?.items ?? []).map(it =>
+            it.avgTimestampMs > 0 ? it : { ...it, avgTimestampMs: baseTime.get(it.itemId) ?? 0 }
+          )
         : col.items
     return {
       slot: col.slot,
       index,
-      lockable,
+      lockable: index < ITEM_LOCK_MAX,
       items: source.map(it => ({ ...it, locked: it.itemId === lockedId })),
     }
   })
@@ -104,4 +119,52 @@ export function laneBadges(lane: ItemPathLane | undefined, max: number): LaneBad
     out.push({ key, level, tone: level.endsWith('Disadvantage') ? 'bad' : 'good' })
   }
   return out.sort((a, b) => LEVEL_STRENGTH[b.level] - LEVEL_STRENGTH[a.level]).slice(0, max)
+}
+
+/** Carte : items les plus joués et les plus gagnants (échantillon ≥ minShare des parties de la colonne). */
+export function popularAndWinning<T extends { games: number; winrate: number }>(
+  items: readonly T[],
+  opts: { limit: number; minShare: number }
+): { popular: T[]; winning: T[] } {
+  const total = items.reduce((s, i) => s + i.games, 0)
+  const popular = [...items].sort((a, b) => b.games - a.games).slice(0, opts.limit)
+  const winning = items
+    .filter(i => i.games >= total * opts.minShare)
+    .sort((a, b) => b.winrate - a.winrate || b.games - a.games)
+    .slice(0, opts.limit)
+  return { popular, winning }
+}
+
+export type AcrossSlotItem = {
+  itemId: number
+  games: number
+  wins: number
+  winrate: number
+  pickrate: number
+}
+
+/** Items tous slots confondus (parties et victoires sommées), pickrate sur `totalGames`. */
+export function itemsAcrossSlots(
+  columns: readonly {
+    items: readonly { itemId: number; games: number; wins?: number; winrate: number }[]
+  }[],
+  totalGames: number
+): AcrossSlotItem[] {
+  const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 10_000) / 100 : 0)
+  const acc = new Map<number, { games: number; wins: number }>()
+  for (const col of columns) {
+    for (const it of col.items) {
+      const cur = acc.get(it.itemId) ?? { games: 0, wins: 0 }
+      cur.games += it.games
+      cur.wins += it.wins ?? Math.round((it.winrate * it.games) / 100)
+      acc.set(it.itemId, cur)
+    }
+  }
+  return [...acc.entries()].map(([itemId, { games, wins }]) => ({
+    itemId,
+    games,
+    wins,
+    winrate: pct(wins, games),
+    pickrate: pct(games, totalGames),
+  }))
 }
