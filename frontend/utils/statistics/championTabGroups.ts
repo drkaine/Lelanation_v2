@@ -14,6 +14,7 @@ export type ChampionTabId =
   | 'builds'
   | 'jungle'
   | 'maps'
+  | 'charts'
 
 export type ChampionTabGroupId = 'overview' | 'build' | 'matchups' | 'stats' | 'jungle' | 'builds'
 
@@ -28,7 +29,7 @@ export const CHAMPION_TAB_GROUPS: readonly ChampionTabGroup[] = [
   {
     id: 'overview',
     label: 'statisticsPage.championGroupOverview',
-    tabs: ['overview'],
+    tabs: ['overview', 'charts'],
   },
   {
     id: 'build',

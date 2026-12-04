@@ -22,7 +22,15 @@ export type DraftTeam = 'ally' | 'enemy'
 export interface DraftState {
   ally: (number | null)[]
   enemy: (number | null)[]
+  /** Bans : 0-4 alliés, 5-9 ennemis. Un champion banni ne peut pas être pick. */
+  bans: (number | null)[]
 }
+
+export const DRAFT_BAN_COUNT = 10
+
+export type DraftSlot =
+  | { kind: 'pick'; team: DraftTeam; role: number }
+  | { kind: 'ban'; index: number }
 
 export interface DraftContribution {
   kind: 'champion' | 'synergy' | 'matchup'
@@ -115,16 +123,42 @@ function enemyStat(idx: DraftIndex, a: number, ra: number, b: number, rb: number
   return rev ? { games: rev.games, wins: rev.games - rev.wins } : null
 }
 
-type Pick = { championId: number; role: number }
+type DraftPick = { championId: number; role: number }
 
-const picksOf = (slots: (number | null)[]): Pick[] =>
+const picksOf = (slots: (number | null)[]): DraftPick[] =>
   slots.flatMap((c, role) => (c != null ? [{ championId: c, role }] : []))
 
 export function emptyDraft(): DraftState {
   return {
     ally: Array<number | null>(DRAFT_ROLE_COUNT).fill(null),
     enemy: Array<number | null>(DRAFT_ROLE_COUNT).fill(null),
+    bans: Array<number | null>(DRAFT_BAN_COUNT).fill(null),
   }
+}
+
+/** Champions déjà pris ou bannis. */
+export function takenChampions(draft: DraftState): Set<number> {
+  const out = new Set<number>()
+  for (const c of [...draft.ally, ...draft.enemy, ...draft.bans]) if (c != null) out.add(c)
+  return out
+}
+
+/** Pose (ou retire avec null) un champion ; il disparaît de tout autre slot : jamais de doublon. */
+export function placeChampion(
+  draft: DraftState,
+  slot: DraftSlot,
+  championId: number | null
+): DraftState {
+  const clear = (xs: (number | null)[]) =>
+    xs.map(x => (championId != null && x === championId ? null : x))
+  const next: DraftState = {
+    ally: clear(draft.ally),
+    enemy: clear(draft.enemy),
+    bans: clear(draft.bans),
+  }
+  if (slot.kind === 'ban') next.bans[slot.index] = championId
+  else next[slot.team][slot.role] = championId
+  return next
 }
 
 /** Écart en logit entre le winrate lissé de la paire et le winrate attendu. */
@@ -137,10 +171,13 @@ function pairLogit(
   return { x: logit(winrate) - logit(expected), winrate, games: stat.games }
 }
 
-export function evaluateDraft(idx: DraftIndex, draft: DraftState): DraftEvaluation {
+export function evaluateDraft(
+  idx: DraftIndex,
+  draft: Pick<DraftState, 'ally' | 'enemy'>
+): DraftEvaluation {
   const allies = picksOf(draft.ally)
   const enemies = picksOf(draft.enemy)
-  const wr = (p: Pick) => championWinrate(idx, p.championId, p.role)
+  const wr = (p: DraftPick) => championWinrate(idx, p.championId, p.role)
   const contributions: (DraftContribution & { x: number })[] = []
   const push = (c: Omit<DraftContribution, 'delta'> & { x: number }) =>
     contributions.push({ ...c, delta: sigmoid(c.x) - 0.5 })
@@ -202,7 +239,10 @@ export function evaluateDraft(idx: DraftIndex, draft: DraftState): DraftEvaluati
   }
 }
 
-/** Meilleurs picks pour un slot libre, du point de vue de l'équipe qui pick. */
+/**
+ * Picks proposés pour un slot : champions du rôle par winrate (lissé) décroissant, hors pris et
+ * bannis ; proba et delta donnés du point de vue de l'équipe qui pick.
+ */
 export function suggestPicks(
   idx: DraftIndex,
   draft: DraftState,
@@ -211,19 +251,16 @@ export function suggestPicks(
   opts: { minGames?: number; limit?: number; exclude?: Iterable<number> } = {}
 ): DraftSuggestion[] {
   const minGames = opts.minGames ?? 100
-  const taken = new Set<number>([
-    ...picksOf(draft.ally).map(p => p.championId),
-    ...picksOf(draft.enemy).map(p => p.championId),
-    ...(opts.exclude ?? []),
-  ])
+  const taken = takenChampions(draft)
+  for (const c of opts.exclude ?? []) taken.add(c)
   const persp = (p: number) => (team === 'ally' ? p : 1 - p)
-  const base = { ally: [...draft.ally], enemy: [...draft.enemy] }
+  const base: DraftState = { ally: [...draft.ally], enemy: [...draft.enemy], bans: draft.bans }
   base[team][role] = null
   const baseP = persp(evaluateDraft(idx, base).winProbability)
   const out: DraftSuggestion[] = []
   for (const c of idx.byRole[role] ?? []) {
     if (c.games < minGames || taken.has(c.championId)) continue
-    const next = { ally: [...base.ally], enemy: [...base.enemy] }
+    const next: DraftState = { ...base, ally: [...base.ally], enemy: [...base.enemy] }
     next[team][role] = c.championId
     const p = persp(evaluateDraft(idx, next).winProbability)
     out.push({
@@ -234,7 +271,37 @@ export function suggestPicks(
       winrate: championWinrate(idx, c.championId, role),
     })
   }
-  out.sort((a, b) => b.winProbability - a.winProbability)
+  out.sort((a, b) => b.winrate - a.winrate || b.games - a.games)
+  return opts.limit != null ? out.slice(0, opts.limit) : out
+}
+
+export interface DraftBanSuggestion {
+  championId: number
+  /** Rôle où le champion a le meilleur winrate. */
+  role: number
+  winrate: number
+  games: number
+}
+
+/** Bans proposés : chaque champion sur son meilleur rôle, winrate décroissant, hors pris/bannis. */
+export function suggestBans(
+  idx: DraftIndex,
+  draft: DraftState,
+  opts: { minGames?: number; limit?: number } = {}
+): DraftBanSuggestion[] {
+  const minGames = opts.minGames ?? 100
+  const taken = takenChampions(draft)
+  const best = new Map<number, DraftBanSuggestion>()
+  idx.byRole.forEach((list, role) => {
+    for (const c of list) {
+      if (c.games < minGames || taken.has(c.championId)) continue
+      const winrate = championWinrate(idx, c.championId, role)
+      const cur = best.get(c.championId)
+      if (!cur || winrate > cur.winrate)
+        best.set(c.championId, { championId: c.championId, role, winrate, games: c.games })
+    }
+  })
+  const out = [...best.values()].sort((a, b) => b.winrate - a.winrate || b.games - a.games)
   return opts.limit != null ? out.slice(0, opts.limit) : out
 }
 
@@ -257,7 +324,10 @@ const cell = (s: Stat | null): DraftCrossCell =>
   s && s.games > 0 ? { games: s.games, winrate: s.wins / s.games } : { games: 0, winrate: null }
 
 /** Winrates croisés des picks posés ; null quand un des deux slots est vide. */
-export function crossWinrates(idx: DraftIndex, draft: DraftState): DraftCross {
+export function crossWinrates(
+  idx: DraftIndex,
+  draft: Pick<DraftState, 'ally' | 'enemy'>
+): DraftCross {
   const grid = (f: (i: number, j: number) => DraftCrossCell | null) =>
     Array.from({ length: DRAFT_ROLE_COUNT }, (_, i) =>
       Array.from({ length: DRAFT_ROLE_COUNT }, (_, j) => f(i, j))

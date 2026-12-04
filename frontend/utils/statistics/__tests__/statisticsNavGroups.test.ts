@@ -9,11 +9,10 @@ import {
 } from '../statisticsNavGroups'
 
 describe('statisticsNavGroups', () => {
-  it('liste les 12 sections de la maquette dans l’ordre', () => {
+  it('liste les 11 sections de la maquette dans l’ordre', () => {
     expect(STATISTICS_NAV_GROUPS.map(g => g.id)).toEqual([
       'overview',
       'tierList',
-      'draft',
       'champions',
       'teamObjectives',
       'bans',
@@ -46,9 +45,8 @@ describe('statisticsNavGroups', () => {
 
   it('garde la tier list, qui est une page à part', () => {
     const groups = visibleNavGroups(['overview'])
-    expect(groups.map(g => g.id)).toEqual(['overview', 'tierList', 'draft'])
+    expect(groups.map(g => g.id)).toEqual(['overview', 'tierList'])
     expect(groups[1]?.route).toBe('/statistics/tier-list')
-    expect(groups[2]?.route).toBe('/statistics/draft')
   })
 
   it('cible d’une section : page dédiée ou /statistics?tab=', () => {

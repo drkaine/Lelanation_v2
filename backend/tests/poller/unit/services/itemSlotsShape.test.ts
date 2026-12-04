@@ -43,3 +43,44 @@ describe('shapeItemSlots : colonnes Item 1 / Bottes / Item 2..5', () => {
     expect(shapeItemSlots([row(1, 1, 3, 1, 0)], 0, { minGames: 1, perSlot: 5 })).toEqual([])
   })
 })
+
+import { shapeItemSets } from '../../../../src/services/StatsItemSlotsService.js'
+
+describe('shapeItemSets : Starting Items / Core Build', () => {
+  const slots = shapeItemSlots(
+    [row(1, 3068, 80, 40, 0), row(2, 3075, 70, 35, 0), row(3, 3110, 60, 30, 0), row(1, 3075, 5, 2, 0)],
+    100,
+    { minGames: 1, perSlot: 10 },
+  )
+
+  it('core : items rangés par ordre d’achat (slot moyen), clés vides ignorées, tri par parties', () => {
+    const out = shapeItemSets(
+      [
+        { key: '3068_3075_3110', countGame: 50, countWin: 30 },
+        { key: '', countGame: 90, countWin: 30 },
+        { key: '3075_3068', countGame: 20, countWin: 10 },
+      ],
+      100,
+      slots,
+      { minGames: 1, limit: 3 },
+    )
+    expect(out).toEqual([
+      { items: [3068, 3075, 3110], games: 50, wins: 30, winrate: 60, pickrate: 50 },
+      { items: [3068, 3075], games: 20, wins: 10, winrate: 50, pickrate: 20 },
+    ])
+  })
+
+  it('starter : ordre de la clé gardé hors slots, minGames et limite', () => {
+    const out = shapeItemSets(
+      [
+        { key: '1056_2003', countGame: 40, countWin: 20 },
+        { key: '1054', countGame: 30, countWin: 15 },
+        { key: '1102', countGame: 2, countWin: 1 },
+      ],
+      100,
+      [],
+      { minGames: 5, limit: 1 },
+    )
+    expect(out).toEqual([{ items: [1056, 2003], games: 40, wins: 20, winrate: 50, pickrate: 40 }])
+  })
+})

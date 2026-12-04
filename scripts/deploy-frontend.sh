@@ -73,7 +73,7 @@ SWAPPED=0
 
 # Warm SSR (routes, chunks, caches) so the first visitor does not pay the cold start.
 echo "[deploy-frontend] Warming pages…"
-for path in / /en /statistics /builds /champions /matchups /videos /theorycraft; do
+for path in / /en /statistics /draft /builds/discover /videos /theorycraft; do
   curl -s -o /dev/null --max-time 60 -w "  %{http_code} %{time_total}s $path\n" "$URL$path" || true
 done
 

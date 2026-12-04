@@ -26,7 +26,6 @@ defineProps<{
     games: number
   } | null
   spells: OverviewIconRow[]
-  items: OverviewIconRow[]
   roles: Array<OverviewRoleRow & { label: string }>
   damage: { magic: number; phys: number; trueDamage: number; total: number } | null
   profile: ProfileColumn[] | null
@@ -87,16 +86,8 @@ function share(part: number, total: number): string {
             </li>
           </ul>
         </template>
-        <template v-if="items.length">
-          <p class="ov-label">{{ t('statisticsPage.ovTopItems') }}</p>
-          <ul class="ov-chips">
-            <li v-for="it in items" :key="it.id">
-              <img :src="it.img" alt="" width="24" height="24" loading="lazy" />
-              {{ it.name }}
-            </li>
-          </ul>
-        </template>
-        <p v-if="!skill && !spells.length && !items.length" class="ov-muted">
+        <slot name="items" />
+        <p v-if="!skill && !spells.length" class="ov-muted">
           {{ pending ? t('statisticsPage.loading') : t('statisticsPage.noData') }}
         </p>
       </article>
@@ -337,7 +328,6 @@ function share(part: number, total: number): string {
   font-size: 14px;
 }
 .ov-bars img,
-.ov-chips img,
 .ov-mu img {
   border-radius: 4px;
   background: #0d2a33;
@@ -358,23 +348,6 @@ function share(part: number, total: number): string {
 .ov-val {
   text-align: right;
   font-variant-numeric: tabular-nums;
-}
-.ov-chips {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.ov-chips li {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 12px 6px 6px;
-  border: 1px solid #463714;
-  border-radius: 6px;
-  font-size: 13px;
 }
 .ov-roles {
   width: 100%;

@@ -1,4 +1,5 @@
 import cron from 'node-cron'
+import { Agent } from 'undici'
 import { DiscordService } from '../services/DiscordService.js'
 import { CronStatusService } from '../services/CronStatusService.js'
 import { createCronLogger } from '../utils/cronLogger.js'
@@ -30,6 +31,9 @@ const HOME_SOCIAL_LINKS: SocialLink[] = [
   { name: 'TikTok', url: 'https://www.tiktok.com/@lelariva_fr', type: 'generic' },
   { name: 'Website', url: 'https://www.lelariva.fr/', type: 'generic' }
 ]
+
+/** YouTube renvoie ~17 Ko d'en-têtes : au-delà des 16 Ko par défaut de fetch (UND_ERR_HEADERS_OVERFLOW). */
+const LINK_DISPATCHER = new Agent({ maxHeaderSize: 64 * 1024 })
 
 const URL_ONLY_VALIDATORS: Record<string, (url: URL) => string | null> = {
   Patreon: (url) => {
@@ -105,13 +109,15 @@ function checkUrlOnlyLink(link: SocialLink): LinkCheckResult {
   return { link, ok: true, reason: 'url-only (http probe skipped: bot shield)' }
 }
 
-async function checkGenericLink(link: SocialLink): Promise<LinkCheckResult> {
+export async function checkGenericLink(link: SocialLink): Promise<LinkCheckResult> {
   try {
     const response = await fetch(link.url, {
       method: 'GET',
       headers: { 'User-Agent': 'LelanationBot/1.0 (+https://lelanation.fr)' },
-      redirect: 'follow'
-    })
+      redirect: 'follow',
+      dispatcher: LINK_DISPATCHER
+    } as RequestInit)
+    await response.body?.cancel()
 
     if (response.ok) return { link, ok: true, statusCode: response.status }
     return { link, ok: false, reason: `http ${response.status}`, statusCode: response.status }

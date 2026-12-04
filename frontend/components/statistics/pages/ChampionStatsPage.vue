@@ -565,10 +565,11 @@
             >
               <ChampionOverviewCards
                 v-if="activeChampionTab === 'overview'"
+                id="champion-tab-panel-overview"
+                role="tabpanel"
                 :main-role="ovMainRoleLabel"
                 :skill="ovSkill"
                 :spells="ovSpells"
-                :items="ovItems"
                 :roles="ovRoles"
                 :damage="championDamageSplit"
                 :profile="ovProfile"
@@ -578,265 +579,282 @@
                 class="p-1 max-lg:px-3 max-lg:py-3"
                 @go-tab="onOverviewGoTab"
               >
-                <template #evolution>
-                  <section
-                    v-if="activeChampionTab === 'overview'"
-                    id="champion-tab-panel-overview"
-                    role="tabpanel"
-                    class="champion-tab-panel p-1 max-lg:px-3 max-lg:py-3"
-                  >
-                    <div class="ov-evo-head">
-                      <h2>{{ t('statisticsPage.ovEvolutionTitle') }}</h2>
-                      <div class="ov-evo-controls">
-                        <div class="ov-seg" role="group">
-                          <button
-                            type="button"
-                            :class="{ 'is-on': trendFocusMetric === 'all' }"
-                            @click="trendFocusMetric = 'all'"
-                          >
-                            {{ t('statisticsPage.ovEvoMetric_all') }}
-                          </button>
-                          <button
-                            v-for="m in trendMetricDefs"
-                            :key="m.id"
-                            type="button"
-                            :class="{ 'is-on': trendFocusMetric === m.id }"
-                            @click="trendFocusMetric = m.id"
-                          >
-                            {{ t(`statisticsPage.ovEvoMetric_${m.id}`) }}
-                          </button>
-                        </div>
-                        <div class="ov-seg" role="group">
-                          <button
-                            type="button"
-                            :class="{
-                              'is-on': trendRangeMode === '7d' && trendGranularity !== 'patch',
-                            }"
-                            @click="setTrendPeriod('7d')"
-                          >
-                            {{ t('statisticsPage.ovEvo7d') }}
-                          </button>
-                          <button
-                            type="button"
-                            :class="{
-                              'is-on': trendRangeMode === '14d' && trendGranularity !== 'patch',
-                            }"
-                            @click="setTrendPeriod('14d')"
-                          >
-                            {{ t('statisticsPage.ovEvo14d') }}
-                          </button>
-                          <button
-                            type="button"
-                            :class="{ 'is-on': trendGranularity === 'patch' }"
-                            @click="setTrendPeriod('patch')"
-                          >
-                            {{ t('statisticsPage.ovEvoByPatch') }}
-                          </button>
-                        </div>
-                        <div
-                          class="ov-seg"
-                          role="group"
-                          :aria-label="t('statisticsPage.balanceLevelsGroup')"
-                        >
-                          <button
-                            v-for="lv in trendLevelOptions"
-                            :key="lv.id"
-                            type="button"
-                            :class="{ 'is-on': trendLevel === lv.id }"
-                            :aria-pressed="trendLevel === lv.id"
-                            @click="trendLevel = lv.id"
-                          >
-                            {{ lv.label }}
-                          </button>
-                        </div>
-                        <label class="ov-evo-div">
-                          <input v-model="trendShowDivisions" type="checkbox" />
-                          {{ t('statisticsPage.ovEvoByDivision') }}
-                        </label>
-                      </div>
-                    </div>
-                    <div v-if="trendPending" class="py-4 text-text/70">
-                      {{ t('statisticsPage.loading') }}
-                    </div>
-                    <template v-else>
-                      <p v-if="trendError" class="py-2 text-sm text-error">{{ trendError }}</p>
-                      <div
-                        v-if="trendFocusCards.length"
-                        class="champion-trend-charts-grid grid w-full min-w-0 grid-cols-1 gap-4"
-                        :class="{ 'lg:grid-cols-2': trendFocusCards.length > 1 }"
-                      >
-                        <article
-                          v-for="card in trendFocusCards"
-                          :key="card.metricId"
-                          class="champion-trend-chart-card w-full min-w-0 max-w-full rounded border border-primary/20 bg-background/30 p-3"
-                        >
-                          <h3 class="mb-2 text-sm font-medium text-text">{{ card.title }}</h3>
-                          <div class="champion-trend-chart-wrap max-w-full overflow-hidden">
-                            <svg
-                              :viewBox="`0 0 ${TREND_CHART_W} ${TREND_CHART_H}`"
-                              class="champion-trend-chart-svg block h-auto w-full max-w-full"
-                              preserveAspectRatio="xMidYMid meet"
-                              aria-hidden="true"
-                            >
-                              <defs>
-                                <linearGradient
-                                  :id="`trend-bg-${card.metricId}`"
-                                  x1="0"
-                                  y1="0"
-                                  x2="0"
-                                  y2="1"
-                                >
-                                  <stop offset="0%" stop-color="rgb(71 85 105 / 0.28)" />
-                                  <stop offset="100%" stop-color="rgb(15 23 42 / 0.08)" />
-                                </linearGradient>
-                              </defs>
-                              <rect
-                                :x="TREND_CHART_PAD.left"
-                                :y="TREND_CHART_PAD.top"
-                                :width="TREND_PLOT_W"
-                                :height="TREND_PLOT_H"
-                                :fill="`url(#trend-bg-${card.metricId})`"
-                              />
-                              <g
-                                v-for="tick in card.yTicks"
-                                :key="`${card.metricId}-y-${tick.value}`"
-                              >
-                                <line
-                                  :x1="TREND_CHART_PAD.left"
-                                  :y1="tick.y"
-                                  :x2="TREND_CHART_PAD.left + TREND_PLOT_W"
-                                  :y2="tick.y"
-                                  class="text-text/25"
-                                  stroke="currentColor"
-                                  stroke-width="1"
-                                />
-                                <text
-                                  :x="TREND_CHART_PAD.left - 6"
-                                  :y="tick.y + 4"
-                                  text-anchor="end"
-                                  class="fill-text/70 text-[10px]"
-                                >
-                                  {{ tick.label }}
-                                </text>
-                              </g>
-                              <line
-                                :x1="TREND_CHART_PAD.left"
-                                :y1="TREND_CHART_PAD.top + TREND_PLOT_H"
-                                :x2="TREND_CHART_PAD.left + TREND_PLOT_W"
-                                :y2="TREND_CHART_PAD.top + TREND_PLOT_H"
-                                class="text-text/35"
-                                stroke="currentColor"
-                                stroke-width="1"
-                              />
-                              <line
-                                :x1="TREND_CHART_PAD.left"
-                                :y1="TREND_CHART_PAD.top"
-                                :x2="TREND_CHART_PAD.left"
-                                :y2="TREND_CHART_PAD.top + TREND_PLOT_H"
-                                class="text-text/35"
-                                stroke="currentColor"
-                                stroke-width="1"
-                              />
-                              <path
-                                v-for="serie in card.series"
-                                v-show="isLegendTierVisible(serie.tier)"
-                                :key="`${card.metricId}-${serie.tier}`"
-                                :d="serie.path"
-                                fill="none"
-                                :stroke="serie.color"
-                                stroke-width="2"
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                              />
-                              <g
-                                v-for="serie in card.series"
-                                v-show="isLegendTierVisible(serie.tier)"
-                                :key="`${card.metricId}-${serie.tier}-points`"
-                              >
-                                <circle
-                                  v-for="pt in serie.points"
-                                  :key="`${card.metricId}-${serie.tier}-${pt.idx}`"
-                                  :cx="pt.x"
-                                  :cy="pt.y"
-                                  r="3"
-                                  :fill="serie.color"
-                                  class="cursor-pointer"
-                                  @mouseenter="
-                                    onTrendPointHover($event, card.metricId, serie.tier, pt)
-                                  "
-                                  @mousemove="
-                                    onTrendPointHover($event, card.metricId, serie.tier, pt)
-                                  "
-                                  @mouseleave="trendTooltip = null"
-                                />
-                              </g>
-                              <g
-                                v-for="tick in card.xTicks"
-                                :key="`${card.metricId}-x-${tick.index}`"
-                              >
-                                <line
-                                  :x1="tick.x"
-                                  :y1="TREND_CHART_PAD.top + TREND_PLOT_H"
-                                  :x2="tick.x"
-                                  :y2="TREND_CHART_PAD.top + TREND_PLOT_H + 4"
-                                  class="text-text/40"
-                                  stroke="currentColor"
-                                  stroke-width="1"
-                                />
-                                <text
-                                  :x="tick.x"
-                                  :y="TREND_CHART_H - 6"
-                                  text-anchor="middle"
-                                  class="fill-text/70 text-[10px]"
-                                >
-                                  {{ tick.label }}
-                                </text>
-                              </g>
-                            </svg>
-                          </div>
-                          <div
-                            v-if="trendTooltip && trendTooltip.metricId === card.metricId"
-                            class="statistics-chart-tooltip pointer-events-none fixed z-[90]"
-                            :style="{
-                              left: `${trendTooltip.mouseX}px`,
-                              top: `${trendTooltip.mouseY}px`,
-                              transform: 'translate(-50%, -110%)',
-                            }"
-                          >
-                            <strong>{{ trendTooltip.tier }}</strong> ·
-                            {{ trendTooltip.bucketLabel }} ·
-                            {{ formatTrendValue(card.metricId, trendTooltip.value) }}
-                          </div>
-                          <div
-                            class="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-text/80"
-                          >
-                            <button
-                              v-for="serie in card.series"
-                              :key="`${card.metricId}-legend-${serie.tier}`"
-                              type="button"
-                              class="inline-flex items-center gap-1 rounded px-1 py-0.5 transition hover:bg-primary/20"
-                              :class="
-                                isLegendTierVisible(serie.tier)
-                                  ? 'text-text/85'
-                                  : 'text-text/45 line-through opacity-70'
-                              "
-                              :title="t('statisticsPage.championStatsLegendToggleDivision')"
-                              @click="toggleLegendTierVisibility(serie.tier)"
-                            >
-                              <span
-                                class="inline-block h-2.5 w-2.5 rounded-full"
-                                :style="{ backgroundColor: serie.color }"
-                              />
-                              {{ serie.tier }}
-                            </button>
-                          </div>
-                        </article>
-                      </div>
-                      <p v-else class="py-2 text-text/70">{{ t('statisticsPage.noData') }}</p>
-                    </template>
-                  </section>
+                <template #items>
+                  <ChampionItemSlotsTab
+                    mode="path"
+                    :data="championItemSlotsData"
+                    :pending="championItemSlotsPending"
+                    :item-name="_itemName"
+                    :item-image="itemSlotImage"
+                  />
                 </template>
               </ChampionOverviewCards>
+              <div
+                v-if="activeChampionTab === 'charts'"
+                id="champion-tab-panel-charts"
+                role="tabpanel"
+                class="p-4 max-lg:p-0"
+              >
+                <section class="champion-tab-panel p-1 max-lg:px-3 max-lg:py-3">
+                  <div class="ov-evo-head">
+                    <h2>{{ t('statisticsPage.ovEvolutionTitle') }}</h2>
+                    <div class="ov-evo-controls">
+                      <div class="ov-seg" role="group">
+                        <button
+                          type="button"
+                          :class="{ 'is-on': trendFocusMetric === 'all' }"
+                          @click="trendFocusMetric = 'all'"
+                        >
+                          {{ t('statisticsPage.ovEvoMetric_all') }}
+                        </button>
+                        <button
+                          v-for="m in trendMetricDefs"
+                          :key="m.id"
+                          type="button"
+                          :class="{ 'is-on': trendFocusMetric === m.id }"
+                          @click="trendFocusMetric = m.id"
+                        >
+                          {{ t(`statisticsPage.ovEvoMetric_${m.id}`) }}
+                        </button>
+                      </div>
+                      <div class="ov-seg" role="group">
+                        <button
+                          type="button"
+                          :class="{
+                            'is-on': trendRangeMode === '7d' && trendGranularity !== 'patch',
+                          }"
+                          @click="setTrendPeriod('7d')"
+                        >
+                          {{ t('statisticsPage.ovEvo7d') }}
+                        </button>
+                        <button
+                          type="button"
+                          :class="{
+                            'is-on': trendRangeMode === '14d' && trendGranularity !== 'patch',
+                          }"
+                          @click="setTrendPeriod('14d')"
+                        >
+                          {{ t('statisticsPage.ovEvo14d') }}
+                        </button>
+                        <button
+                          type="button"
+                          :class="{ 'is-on': trendGranularity === 'patch' }"
+                          @click="setTrendPeriod('patch')"
+                        >
+                          {{ t('statisticsPage.ovEvoByPatch') }}
+                        </button>
+                      </div>
+                      <div
+                        class="ov-seg"
+                        role="group"
+                        :aria-label="t('statisticsPage.balanceLevelsGroup')"
+                      >
+                        <button
+                          v-for="lv in trendLevelOptions"
+                          :key="lv.id"
+                          type="button"
+                          :class="{ 'is-on': trendLevel === lv.id }"
+                          :aria-pressed="trendLevel === lv.id"
+                          @click="trendLevel = lv.id"
+                        >
+                          {{ lv.label }}
+                        </button>
+                      </div>
+                      <label class="ov-evo-div">
+                        <input v-model="trendShowDivisions" type="checkbox" />
+                        {{ t('statisticsPage.ovEvoByDivision') }}
+                      </label>
+                    </div>
+                  </div>
+                  <div v-if="trendPending" class="py-4 text-text/70">
+                    {{ t('statisticsPage.loading') }}
+                  </div>
+                  <template v-else>
+                    <p v-if="trendError" class="py-2 text-sm text-error">{{ trendError }}</p>
+                    <div
+                      v-if="trendFocusCards.length"
+                      class="champion-trend-charts-grid grid w-full min-w-0 grid-cols-1 gap-4"
+                      :class="{ 'lg:grid-cols-2': trendFocusCards.length > 1 }"
+                    >
+                      <article
+                        v-for="card in trendFocusCards"
+                        :key="card.metricId"
+                        class="champion-trend-chart-card w-full min-w-0 max-w-full rounded border border-primary/20 bg-background/30 p-3"
+                      >
+                        <h3 class="mb-2 text-sm font-medium text-text">{{ card.title }}</h3>
+                        <div class="champion-trend-chart-wrap max-w-full overflow-hidden">
+                          <svg
+                            :viewBox="`0 0 ${TREND_CHART_W} ${TREND_CHART_H}`"
+                            class="champion-trend-chart-svg block h-auto w-full max-w-full"
+                            preserveAspectRatio="xMidYMid meet"
+                            aria-hidden="true"
+                          >
+                            <defs>
+                              <linearGradient
+                                :id="`trend-bg-${card.metricId}`"
+                                x1="0"
+                                y1="0"
+                                x2="0"
+                                y2="1"
+                              >
+                                <stop offset="0%" stop-color="rgb(71 85 105 / 0.28)" />
+                                <stop offset="100%" stop-color="rgb(15 23 42 / 0.08)" />
+                              </linearGradient>
+                            </defs>
+                            <rect
+                              :x="TREND_CHART_PAD.left"
+                              :y="TREND_CHART_PAD.top"
+                              :width="TREND_PLOT_W"
+                              :height="TREND_PLOT_H"
+                              :fill="`url(#trend-bg-${card.metricId})`"
+                            />
+                            <g
+                              v-for="tick in card.yTicks"
+                              :key="`${card.metricId}-y-${tick.value}`"
+                            >
+                              <line
+                                :x1="TREND_CHART_PAD.left"
+                                :y1="tick.y"
+                                :x2="TREND_CHART_PAD.left + TREND_PLOT_W"
+                                :y2="tick.y"
+                                class="text-text/25"
+                                stroke="currentColor"
+                                stroke-width="1"
+                              />
+                              <text
+                                :x="TREND_CHART_PAD.left - 6"
+                                :y="tick.y + 4"
+                                text-anchor="end"
+                                class="fill-text/70 text-[10px]"
+                              >
+                                {{ tick.label }}
+                              </text>
+                            </g>
+                            <line
+                              :x1="TREND_CHART_PAD.left"
+                              :y1="TREND_CHART_PAD.top + TREND_PLOT_H"
+                              :x2="TREND_CHART_PAD.left + TREND_PLOT_W"
+                              :y2="TREND_CHART_PAD.top + TREND_PLOT_H"
+                              class="text-text/35"
+                              stroke="currentColor"
+                              stroke-width="1"
+                            />
+                            <line
+                              :x1="TREND_CHART_PAD.left"
+                              :y1="TREND_CHART_PAD.top"
+                              :x2="TREND_CHART_PAD.left"
+                              :y2="TREND_CHART_PAD.top + TREND_PLOT_H"
+                              class="text-text/35"
+                              stroke="currentColor"
+                              stroke-width="1"
+                            />
+                            <path
+                              v-for="serie in card.series"
+                              v-show="isLegendTierVisible(serie.tier)"
+                              :key="`${card.metricId}-${serie.tier}`"
+                              :d="serie.path"
+                              fill="none"
+                              :stroke="serie.color"
+                              stroke-width="2"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                            />
+                            <g
+                              v-for="serie in card.series"
+                              v-show="isLegendTierVisible(serie.tier)"
+                              :key="`${card.metricId}-${serie.tier}-points`"
+                            >
+                              <circle
+                                v-for="pt in serie.points"
+                                :key="`${card.metricId}-${serie.tier}-${pt.idx}`"
+                                :cx="pt.x"
+                                :cy="pt.y"
+                                r="3"
+                                :fill="serie.color"
+                                class="cursor-pointer"
+                                @mouseenter="
+                                  onTrendPointHover($event, card.metricId, serie.tier, pt)
+                                "
+                                @mousemove="
+                                  onTrendPointHover($event, card.metricId, serie.tier, pt)
+                                "
+                                @mouseleave="trendTooltip = null"
+                              />
+                            </g>
+                            <g
+                              v-for="tick in card.xTicks"
+                              :key="`${card.metricId}-x-${tick.index}`"
+                            >
+                              <line
+                                :x1="tick.x"
+                                :y1="TREND_CHART_PAD.top + TREND_PLOT_H"
+                                :x2="tick.x"
+                                :y2="TREND_CHART_PAD.top + TREND_PLOT_H + 4"
+                                class="text-text/40"
+                                stroke="currentColor"
+                                stroke-width="1"
+                              />
+                              <text
+                                :x="tick.x"
+                                :y="TREND_CHART_H - 6"
+                                text-anchor="middle"
+                                class="fill-text/70 text-[10px]"
+                              >
+                                {{ tick.label }}
+                              </text>
+                            </g>
+                          </svg>
+                        </div>
+                        <div
+                          v-if="trendTooltip && trendTooltip.metricId === card.metricId"
+                          class="statistics-chart-tooltip pointer-events-none fixed z-[90]"
+                          :style="{
+                            left: `${trendTooltip.mouseX}px`,
+                            top: `${trendTooltip.mouseY}px`,
+                            transform: 'translate(-50%, -110%)',
+                          }"
+                        >
+                          <strong>{{ trendTooltip.tier }}</strong> ·
+                          {{ trendTooltip.bucketLabel }} ·
+                          {{ formatTrendValue(card.metricId, trendTooltip.value) }}
+                        </div>
+                        <div
+                          class="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-text/80"
+                        >
+                          <button
+                            v-for="serie in card.series"
+                            :key="`${card.metricId}-legend-${serie.tier}`"
+                            type="button"
+                            class="inline-flex items-center gap-1 rounded px-1 py-0.5 transition hover:bg-primary/20"
+                            :class="
+                              isLegendTierVisible(serie.tier)
+                                ? 'text-text/85'
+                                : 'text-text/45 line-through opacity-70'
+                            "
+                            :title="t('statisticsPage.championStatsLegendToggleDivision')"
+                            @click="toggleLegendTierVisibility(serie.tier)"
+                          >
+                            <span
+                              class="inline-block h-2.5 w-2.5 rounded-full"
+                              :style="{ backgroundColor: serie.color }"
+                            />
+                            {{ serie.tier }}
+                          </button>
+                        </div>
+                      </article>
+                    </div>
+                    <p v-else class="py-2 text-text/70">{{ t('statisticsPage.noData') }}</p>
+                  </template>
+                </section>
+                <div class="mt-4">
+                  <ChampionDurationByTierCharts
+                    :duration-data="championDurationData"
+                    :trend-points="[]"
+                    :filter-rank="filterRank"
+                    :pending="championDurationPending"
+                  />
+                </div>
+              </div>
               <ChampionJunglePaths
                 v-if="activeChampionTab === 'jungle'"
                 :champion-id="championId"
@@ -1558,19 +1576,12 @@
                 class="champion-tab-panel p-4 max-lg:px-3 max-lg:py-3"
               >
                 <ChampionItemSlotsTab
+                  mode="order"
                   :data="championItemSlotsData"
                   :pending="championItemSlotsPending"
                   :item-name="_itemName"
                   :item-image="itemSlotImage"
                 />
-                <div class="mt-4">
-                  <ChampionDurationByTierCharts
-                    :duration-data="championDurationData"
-                    :trend-points="[]"
-                    :filter-rank="filterRank"
-                    :pending="championItemSlotsPending"
-                  />
-                </div>
               </div>
               <div
                 v-if="activeChampionTab === 'builds'"
@@ -1662,7 +1673,6 @@ import {
   profileColumns,
   skillPriority,
 } from '~/utils/statistics/overviewBuildSummary'
-import { topItemsFromBuilds } from '~/utils/championDashboard'
 import { mergeChampionSpellOrderRows } from '~/utils/championSpellOrderMerge'
 import { fmtLocNum } from '~/utils/statistics/localeNum'
 import { mainSkillOrder, skillOrderGrid } from '~/utils/statistics/skillOrderGrid'
@@ -1727,6 +1737,9 @@ const ChampionObjectivesTab = defineAsyncComponent(
 )
 const ChampionCombatRolesPanel = defineAsyncComponent(
   () => import('~/components/statistics/ChampionCombatRolesPanel.vue')
+)
+const ChampionItemSlotsTab = defineAsyncComponent(
+  () => import('~/components/statistics/ChampionItemSlotsTab.vue')
 )
 const ChampionMiscTab = defineAsyncComponent(
   () => import('~/components/statistics/ChampionMiscTab.vue')
@@ -2362,6 +2375,7 @@ const championMiscPending = ref(false)
 const championItemSlotsData = ref<ItemSlotsResponse | null>(null)
 const championItemSlotsPending = ref(false)
 const championDurationData = ref<ChampionDurationByTierData | null>(null)
+const championDurationPending = ref(false)
 const championPingsData = ref<ChampionPingsSummary | null>(null)
 const championPingsBaselineData = ref<ChampionPingsSummary | null>(null)
 const championPingsPending = ref(false)
@@ -2731,6 +2745,7 @@ const activeChampionTab = ref<
   | 'builds'
   | 'jungle'
   | 'maps'
+  | 'charts'
 >('overview')
 type ChampionTabId =
   | 'overview'
@@ -2748,6 +2763,7 @@ type ChampionTabId =
   | 'builds'
   | 'jungle'
   | 'maps'
+  | 'charts'
 const championPageBootstrapped = ref(false)
 const championTabLoaded = ref<Record<ChampionTabId, boolean>>({
   overview: false,
@@ -2765,9 +2781,11 @@ const championTabLoaded = ref<Record<ChampionTabId, boolean>>({
   builds: false,
   jungle: false,
   maps: false,
+  charts: false,
 })
 const championTabs = [
   { id: 'overview' as const, label: 'statisticsPage.championStatsTabOverview' },
+  { id: 'charts' as const, label: 'statisticsPage.championStatsTabCharts' },
   { id: 'dashboard' as const, label: 'statisticsPage.championStatsTabCombatRoles' },
   { id: 'matchups' as const, label: 'statisticsPage.championStatsTabMatchups' },
   { id: 'synergy' as const, label: 'statisticsPage.championStatsTabSynergy' },
@@ -2835,6 +2853,7 @@ function resetChampionTabLoadState(): void {
     jungle: false,
     maps: false,
     builds: false,
+    charts: false,
   }
 }
 
@@ -3376,20 +3395,25 @@ async function loadChampionItemSlots() {
   if (!championId.value) return
   championItemSlotsPending.value = true
   try {
-    const [slots, duration] = await Promise.all([
-      statsFetch<ItemSlotsResponse>(
-        apiUrl(`/api/stats/champions/${championId.value}/item-slots${overviewQueryParams()}`)
-      ).catch(() => null),
-      statsFetch<ChampionDurationByTierData>(
-        apiUrl(
-          `/api/stats/champions/${championId.value}/duration-winrate-by-tier${overviewQueryParams()}`
-        )
-      ).catch(() => null),
-    ])
-    championItemSlotsData.value = slots
-    championDurationData.value = duration
+    championItemSlotsData.value = await statsFetch<ItemSlotsResponse>(
+      apiUrl(`/api/stats/champions/${championId.value}/item-slots${overviewQueryParams()}`)
+    ).catch(() => null)
   } finally {
     championItemSlotsPending.value = false
+  }
+}
+
+async function loadChampionDuration() {
+  if (!championId.value) return
+  championDurationPending.value = true
+  try {
+    championDurationData.value = await statsFetch<ChampionDurationByTierData>(
+      apiUrl(
+        `/api/stats/champions/${championId.value}/duration-winrate-by-tier${overviewQueryParams()}`
+      )
+    ).catch(() => null)
+  } finally {
+    championDurationPending.value = false
   }
 }
 
@@ -3512,13 +3536,18 @@ async function loadChampionDataForTab(tab: ChampionTabId, force = false): Promis
   if (!force && championTabLoaded.value[tab]) return
   if (tab === 'overview') {
     await Promise.all([
-      loadTrendSnapshots(),
       _loadChampionSpells(),
       _loadBuilds(),
       loadChampionDashboard(),
       loadMatchupsExtended(),
+      loadChampionItemSlots(),
     ])
     markChampionTabLoaded('overview')
+    return
+  }
+  if (tab === 'charts') {
+    await Promise.all([loadTrendSnapshots(), loadChampionDuration()])
+    markChampionTabLoaded('charts')
     return
   }
   if (tab === 'jungle' || tab === 'maps') {
@@ -3956,20 +3985,6 @@ const ovSpells = computed<OverviewIconRow[]>(() =>
     }
   })
 )
-const ovItems = computed<OverviewIconRow[]>(() =>
-  topItemsFromBuilds(buildsData.value?.builds ?? [], 8)
-    .filter(r => _itemImageName(r.itemId))
-    .slice(0, 5)
-    .map(r => {
-      const img = _itemImageName(r.itemId)
-      return {
-        id: r.itemId,
-        name: _itemName(r.itemId) ?? String(r.itemId),
-        img: img ? _getItemImageUrl(gameVersion.value, img) : '',
-        games: r.games,
-      }
-    })
-)
 const ovRoles = computed(() =>
   overviewRoleRows(roleDistribution.value, LOW_SAMPLE_MIN_GAMES).map(r => ({
     ...r,
@@ -4094,7 +4109,7 @@ if (import.meta.client) {
   watch([trendRangeMode, trendMonthsWindow], () => {
     if (!championPageBootstrapped.value) return
     if (!championId.value || Number.isNaN(championId.value)) return
-    if (activeChampionTab.value !== 'overview') return
+    if (activeChampionTab.value !== 'charts') return
     loadTrendSnapshots().catch(() => undefined)
   })
 }

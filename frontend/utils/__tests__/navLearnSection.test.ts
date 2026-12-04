@@ -11,6 +11,9 @@ describe('learnSectionActiveId', () => {
     expect(learnSectionActiveId('/en/guides/champion/ahri')).toBe('guides')
     expect(learnSectionActiveId('/theorycraft')).toBe('theorycraft')
     expect(learnSectionActiveId('/en/theorycraft')).toBe('theorycraft')
+    expect(learnSectionActiveId('/draft')).toBe('draft')
+    expect(learnSectionActiveId('/en/draft')).toBe('draft')
+    expect(learnSectionActiveId('/statistics/draft')).toBeNull()
   })
 
   it('ignore les autres pages', () => {

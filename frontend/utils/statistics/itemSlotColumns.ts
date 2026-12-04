@@ -8,7 +8,46 @@ export type ItemSlotItem = {
   avgTimestampMs: number
 }
 export type ItemSlotColumn = { slot: number; games: number; items: ItemSlotItem[] }
-export type ItemSlotsResponse = { totalGames: number; slots: ItemSlotColumn[] }
+/** Combinaison d'items (starter, core) dans l'ordre d'achat. */
+export type ItemSetEntry = {
+  items: number[]
+  games: number
+  wins: number
+  winrate: number
+  pickrate: number
+}
+export type ItemSlotsResponse = {
+  totalGames: number
+  slots: ItemSlotColumn[]
+  starters?: ItemSetEntry[]
+  cores?: ItemSetEntry[]
+}
+
+/** Slots montrés après le core (alternatives « OU »). */
+const LATER_SLOTS = [4, 5]
+const LATER_ALTERNATIVES = 3
+
+export type ItemPath = {
+  starter: ItemSetEntry | null
+  core: ItemSetEntry | null
+  later: ItemSlotColumn[]
+}
+
+/** Parcours type façon build : starter, core (3 items ordonnés), puis Item 4 / Item 5 en alternatives. */
+/** Sets de départ pour la grille « par ordre d'achat », les plus joués d'abord. */
+export function starterRows(data: ItemSlotsResponse): ItemSetEntry[] {
+  return [...(data.starters ?? [])].sort((a, b) => b.games - a.games)
+}
+
+export function buildItemPath(data: ItemSlotsResponse): ItemPath {
+  const later = LATER_SLOTS.flatMap(slot => {
+    const col = data.slots.find(c => c.slot === slot)
+    return col && col.items.length > 0
+      ? [{ ...col, items: col.items.slice(0, LATER_ALTERNATIVES) }]
+      : []
+  })
+  return { starter: data.starters?.[0] ?? null, core: data.cores?.[0] ?? null, later }
+}
 
 /** Temps moyen d'achat en m:ss ; « — » si inconnu. */
 export function formatBuyTime(ms: number): string {

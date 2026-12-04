@@ -231,6 +231,15 @@
               >
                 {{ t('nav.learnChampion') }}
               </NuxtLink>
+              <NuxtLink
+                :to="localePath('/draft')"
+                :title="t('statisticsPage.draftEyebrow')"
+                class="builds-submenu-link"
+                :class="{ 'is-active': learnActiveId === 'draft' }"
+                @click="closeLearnMenu"
+              >
+                {{ t('nav.learnDraft') }}
+              </NuxtLink>
             </div>
           </div>
           <NuxtLink

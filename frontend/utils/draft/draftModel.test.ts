@@ -8,6 +8,9 @@ import {
   smoothRate,
   suggestPicks,
   crossWinrates,
+  placeChampion,
+  takenChampions,
+  suggestBans,
   type DraftPayload,
 } from './draftModel'
 
@@ -101,7 +104,7 @@ describe('evaluateDraft', () => {
 })
 
 describe('suggestPicks', () => {
-  it('rôle libre : classe par probabilité, exclut les pris et les peu joués', () => {
+  it('rôle libre : exclut les pris et les peu joués', () => {
     const idx = buildDraftIndex(payload())
     const d = emptyDraft()
     d.enemy[0] = 2
@@ -110,11 +113,79 @@ describe('suggestPicks', () => {
     expect(s[0]!.delta).toBeGreaterThan(0)
   })
 
-  it('côté ennemi : meilleure proba pour l’ennemi', () => {
+  it('côté ennemi : proba vue de l’ennemi', () => {
     const idx = buildDraftIndex(payload())
     const s = suggestPicks(idx, emptyDraft(), 'enemy', 0, { minGames: 50 })
     expect(s.map(x => x.championId)).toEqual([1, 2])
     expect(s[0]!.winProbability).toBeGreaterThan(0.5)
+  })
+})
+
+describe('suggestPicks : tri et bans', () => {
+  it('classe par winrate du champion sur le rôle, pas par proba de draft', () => {
+    // 6 : meilleur winrate top mais anti-synergie forte avec le jungle allié
+    const idx = buildDraftIndex(
+      payload({
+        champions: [
+          [1, 0, 1000, 550],
+          [6, 0, 1000, 600],
+          [3, 1, 1000, 500],
+        ],
+        allies: [[3, 1, 6, 0, 2000, 400]],
+      })
+    )
+    const d = emptyDraft()
+    d.ally[1] = 3
+    const s = suggestPicks(idx, d, 'ally', 0, { minGames: 50 })
+    expect(s.map(x => x.championId)).toEqual([6, 1])
+    expect(s[0]!.winProbability).toBeLessThan(s[1]!.winProbability)
+  })
+
+  it('exclut les champions bannis', () => {
+    const idx = buildDraftIndex(payload())
+    const d = emptyDraft()
+    d.bans[7] = 1
+    expect(suggestPicks(idx, d, 'ally', 0, { minGames: 50 }).map(x => x.championId)).toEqual([2])
+  })
+})
+
+describe('suggestBans', () => {
+  it('meilleur rôle par champion, winrate décroissant, hors pris/bannis et peu joués', () => {
+    const idx = buildDraftIndex(payload({ champions: [...payload().champions, [2, 2, 1000, 600]] }))
+    const d = emptyDraft()
+    d.ally[1] = 3
+    const s = suggestBans(idx, d, { minGames: 50 })
+    expect(s.map(x => [x.championId, x.role])).toEqual([
+      [2, 2],
+      [1, 0],
+      [4, 2],
+    ])
+    expect(suggestBans(idx, d, { minGames: 50, limit: 1 })).toHaveLength(1)
+  })
+})
+
+describe('placeChampion', () => {
+  it('draft vide : 10 slots de ban vides', () => {
+    expect(emptyDraft().bans).toEqual(Array(10).fill(null))
+  })
+
+  it('un champion n’apparaît qu’une fois (picks et bans)', () => {
+    let d = emptyDraft()
+    d = placeChampion(d, { kind: 'pick', team: 'ally', role: 0 }, 1)
+    d = placeChampion(d, { kind: 'ban', index: 6 }, 1)
+    expect(d.ally[0]).toBeNull()
+    expect(d.bans[6]).toBe(1)
+    d = placeChampion(d, { kind: 'pick', team: 'enemy', role: 2 }, 1)
+    expect(d.bans[6]).toBeNull()
+    expect(d.enemy[2]).toBe(1)
+    expect([...takenChampions(d)]).toEqual([1])
+  })
+
+  it('null vide le slot, sans muter l’entrée', () => {
+    const d0 = placeChampion(emptyDraft(), { kind: 'ban', index: 0 }, 5)
+    const d1 = placeChampion(d0, { kind: 'ban', index: 0 }, null)
+    expect(d0.bans[0]).toBe(5)
+    expect(d1.bans[0]).toBeNull()
   })
 })
 
