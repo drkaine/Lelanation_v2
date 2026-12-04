@@ -190,7 +190,7 @@ function weaknessFromZscores(z: Record<ChampionMatchupDominanceKey, number>): Ch
   return out
 }
 
-function signalLevelFromZ(z: number): ChampionMatchupSignalLevel {
+export function signalLevelFromZ(z: number): ChampionMatchupSignalLevel {
   if (z >= 1.0) return 'bigAdvantage'
   if (z >= 0.65) return 'mediumAdvantage'
   if (z >= 0.25) return 'smallAdvantage'

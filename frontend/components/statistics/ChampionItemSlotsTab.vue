@@ -125,49 +125,143 @@
             </li>
           </ul>
         </section>
-        <section v-for="col in columns" :key="col.slot" class="is-col">
-          <h3 class="is-head">{{ t(col.label.key, { n: col.label.n }) }}</h3>
-          <ul class="is-list">
-            <li v-for="it in col.items" :key="it.itemId" class="is-row">
-              <img
-                v-if="itemImage(it.itemId)"
-                :src="itemImage(it.itemId)"
-                :alt="itemName(it.itemId) ?? String(it.itemId)"
-                :title="itemName(it.itemId) ?? String(it.itemId)"
-                class="is-icon"
-                width="36"
-                height="36"
-                loading="lazy"
-              />
-              <span v-else class="is-icon is-icon-empty">{{ it.itemId }}</span>
-              <dl class="is-stats">
-                <div>
-                  <dt>{{ t('statisticsPage.itemSlotWr') }}</dt>
-                  <dd :class="wrClass(it.winrate)">{{ it.winrate.toFixed(1) }}</dd>
-                </div>
-                <div>
-                  <dt>{{ t('statisticsPage.itemSlotPr') }}</dt>
-                  <dd>{{ it.pickrate.toFixed(1) }}</dd>
-                </div>
-                <div>
-                  <dt>{{ t('statisticsPage.itemSlotGames') }}</dt>
-                  <dd>{{ it.games.toLocaleString(locale) }}</dd>
-                </div>
-                <div>
-                  <dt>{{ t('statisticsPage.itemSlotTime') }}</dt>
-                  <dd>{{ formatBuyTime(it.avgTimestampMs) }}</dd>
-                </div>
-              </dl>
+        <section v-for="col in lockColumns" :key="col.slot" class="is-col">
+          <h3 class="is-head">{{ t(itemSlotLabel(col.slot).key, { n: col.slot }) }}</h3>
+          <ul class="is-list" :class="{ 'is-list-pending': pathPending }">
+            <li v-for="it in col.items" :key="it.itemId">
+              <component
+                :is="fetchPath && col.lockable ? 'button' : 'div'"
+                :type="fetchPath && col.lockable ? 'button' : undefined"
+                class="is-row"
+                :class="{ 'is-lockable': fetchPath && col.lockable, 'is-locked': it.locked }"
+                :aria-pressed="fetchPath && col.lockable ? it.locked : undefined"
+                :title="fetchPath && col.lockable ? t('statisticsPage.itemLockHint') : undefined"
+                @click="fetchPath && col.lockable ? onLock(col.index, it.itemId) : undefined"
+              >
+                <img
+                  v-if="itemImage(it.itemId)"
+                  :src="itemImage(it.itemId)"
+                  :alt="itemName(it.itemId) ?? String(it.itemId)"
+                  class="is-icon"
+                  width="36"
+                  height="36"
+                  loading="lazy"
+                />
+                <span v-else class="is-icon is-icon-empty">{{ it.itemId }}</span>
+                <dl class="is-stats">
+                  <div>
+                    <dt>{{ t('statisticsPage.itemSlotWr') }}</dt>
+                    <dd :class="wrClass(it.winrate)">{{ it.winrate.toFixed(1) }}</dd>
+                  </div>
+                  <div>
+                    <dt>{{ t('statisticsPage.itemSlotPr') }}</dt>
+                    <dd>{{ it.pickrate.toFixed(1) }}</dd>
+                  </div>
+                  <div>
+                    <dt>{{ t('statisticsPage.itemSlotGames') }}</dt>
+                    <dd>{{ it.games.toLocaleString(locale) }}</dd>
+                  </div>
+                  <div>
+                    <dt>{{ t('statisticsPage.itemSlotTime') }}</dt>
+                    <dd>{{ formatBuyTime(it.avgTimestampMs) }}</dd>
+                  </div>
+                </dl>
+                <span v-if="laneBadges(it.lane, 3).length" class="is-badges">
+                  <span
+                    v-for="b in laneBadges(it.lane, 3)"
+                    :key="b.key"
+                    :class="['is-badge', `is-badge-${b.tone}`]"
+                    :title="`${t(`statisticsPage.championMatchupDominanceShort.${b.key}`)} : ${t(`statisticsPage.championMatchupSignalLevel.${b.level}`)}`"
+                    >{{ t(`statisticsPage.championMatchupDominanceShort.${b.key}`) }}
+                    {{ t(`statisticsPage.championMatchupSignalLevelShort.${b.level}`) }}</span
+                  >
+                </span>
+              </component>
             </li>
+            <li v-if="!col.items.length" class="is-row-empty">—</li>
           </ul>
         </section>
       </div>
+      <div v-if="mode === 'order' && fetchPath" class="is-lockbar">
+        <span>{{
+          locked.length || opponent
+            ? t('statisticsPage.itemLockActive', {
+                games: (pathData?.lockedGames ?? 0).toLocaleString(locale),
+              })
+            : t('statisticsPage.itemLockHint')
+        }}</span>
+        <button v-if="locked.length || opponent" type="button" class="is-reset" @click="resetLock">
+          {{ t('statisticsPage.itemLockReset') }}
+        </button>
+      </div>
+      <section v-if="mode === 'order' && opponents.length" class="is-opponents">
+        <h3 class="is-title">{{ t('statisticsPage.itemPathMatchups') }}</h3>
+        <table class="is-table">
+          <thead>
+            <tr>
+              <th>{{ t('statisticsPage.championMatchupProfileOpponent') }}</th>
+              <th>{{ t('statisticsPage.itemSlotWr') }}</th>
+              <th>{{ t('statisticsPage.itemSlotPr') }}</th>
+              <th>{{ t('statisticsPage.itemSlotGames') }}</th>
+              <th>{{ t('statisticsPage.itemPathLaneProfile') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="o in opponents"
+              :key="o.opponentChampionId"
+              :class="{ 'is-opp-active': o.opponentChampionId === opponent }"
+            >
+              <td>
+                <button
+                  type="button"
+                  class="is-opp"
+                  :aria-pressed="o.opponentChampionId === opponent"
+                  :title="t('statisticsPage.itemPathOpponentHint')"
+                  @click="onOpponent(o.opponentChampionId)"
+                >
+                  <img
+                    v-if="championImage?.(o.opponentChampionId)"
+                    :src="championImage?.(o.opponentChampionId) ?? ''"
+                    :alt="championName?.(o.opponentChampionId) ?? String(o.opponentChampionId)"
+                    :title="championName?.(o.opponentChampionId) ?? String(o.opponentChampionId)"
+                    class="is-icon"
+                    width="28"
+                    height="28"
+                    loading="lazy"
+                  />
+                  <span v-else>{{
+                    championName?.(o.opponentChampionId) ?? o.opponentChampionId
+                  }}</span>
+                </button>
+              </td>
+              <td :class="wrClass(o.winrate)">{{ o.winrate.toFixed(1) }}</td>
+              <td>{{ o.pickrate.toFixed(1) }}</td>
+              <td>{{ o.games.toLocaleString(locale) }}</td>
+              <td>
+                <span class="is-badges">
+                  <span
+                    v-for="b in laneBadges(o.lane, 4)"
+                    :key="b.key"
+                    :class="['is-badge', `is-badge-${b.tone}`]"
+                    >{{ t(`statisticsPage.championMatchupDominanceShort.${b.key}`) }}
+                    {{ t(`statisticsPage.championMatchupSignalLevelShort.${b.level}`) }}</span
+                  >
+                  <span v-if="!laneBadges(o.lane, 4).length" class="is-badge">{{
+                    t('statisticsPage.championMatchupSignalLevelShort.even')
+                  }}</span>
+                </span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   formatBuyTime,
@@ -176,6 +270,13 @@ import {
   starterRows,
   type ItemSlotsResponse,
 } from '~/utils/statistics/itemSlotColumns'
+import {
+  itemPathQuery,
+  laneBadges,
+  mergeLockedColumns,
+  toggleItemLock,
+  type ItemPathResponse,
+} from '~/utils/statistics/itemPathLock'
 
 const props = defineProps<{
   data: ItemSlotsResponse | null
@@ -184,12 +285,60 @@ const props = defineProps<{
   mode: 'path' | 'order'
   itemName: (itemId: number) => string | null
   itemImage: (itemId: number) => string
+  /** Onglet items : chemin verrouillé (query path/opponent) ; absent = pas de verrou. */
+  fetchPath?: (query: string) => Promise<ItemPathResponse | null>
+  championName?: (championId: number) => string | null
+  championImage?: (championId: number) => string | null
 }>()
 
 const { t, locale } = useI18n()
 
-const columns = computed(() =>
-  (props.data?.slots ?? []).map(col => ({ ...col, label: itemSlotLabel(col.slot) }))
+const columns = computed(() => props.data?.slots ?? [])
+
+const locked = ref<number[]>([])
+const opponent = ref<number | null>(null)
+const pathData = ref<ItemPathResponse | null>(null)
+const pathPending = ref(false)
+let pathRequest = 0
+
+const lockColumns = computed(() => mergeLockedColumns(columns.value, pathData.value, locked.value))
+const opponents = computed(() => pathData.value?.opponents ?? [])
+
+async function loadPath() {
+  if (props.mode !== 'order' || !props.fetchPath || !props.data) return
+  const req = ++pathRequest
+  pathPending.value = true
+  const res = await props.fetchPath(itemPathQuery(locked.value, opponent.value))
+  if (req !== pathRequest) return
+  pathData.value = res
+  pathPending.value = false
+}
+
+function onLock(index: number, itemId: number) {
+  locked.value = toggleItemLock(locked.value, index, itemId)
+  loadPath().catch(() => undefined)
+}
+
+function onOpponent(id: number) {
+  opponent.value = opponent.value === id ? null : id
+  loadPath().catch(() => undefined)
+}
+
+function resetLock() {
+  locked.value = []
+  opponent.value = null
+  loadPath().catch(() => undefined)
+}
+
+watch(
+  () => props.data,
+  () => {
+    locked.value = []
+    opponent.value = null
+    pathData.value = null
+    loadPath().catch(() => undefined)
+  },
+  { immediate: true }
 )
 
 const starters = computed(() => (props.data ? starterRows(props.data) : []))
@@ -302,7 +451,112 @@ function wrClass(wr: number): string {
 .is-row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
+}
+.is-lockable {
+  width: 100%;
+  padding: 4px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.is-lockable:hover,
+.is-lockable:focus-visible {
+  border-color: #785a28;
+}
+.is-locked {
+  border-color: #c8aa6e;
+  background: rgb(200 170 110 / 12%);
+}
+.is-list-pending {
+  opacity: 0.6;
+}
+.is-row-empty {
+  color: #a09b8c;
+  text-align: center;
+}
+.is-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  width: 100%;
+}
+.is-badge {
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 10px;
+  color: #a09b8c;
+  background: rgb(160 155 140 / 12%);
+}
+.is-badge-good {
+  color: #4ade80;
+  background: rgb(74 222 128 / 12%);
+}
+.is-badge-bad {
+  color: #f87171;
+  background: rgb(248 113 113 / 12%);
+}
+.is-lockbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: #a09b8c;
+}
+.is-reset {
+  padding: 3px 10px;
+  border: 1px solid #785a28;
+  border-radius: 6px;
+  background: none;
+  color: #f0e6d2;
+  font: inherit;
+  cursor: pointer;
+}
+.is-opponents {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: 1px solid #463714;
+  border-radius: 10px;
+  background: var(--color-chrome);
+  overflow-x: auto;
+}
+.is-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.is-table th,
+.is-table td {
+  padding: 4px 6px;
+  border-bottom: 1px solid #1e2328;
+  text-align: left;
+}
+.is-table th {
+  color: #a09b8c;
+  font-weight: 600;
+}
+.is-opp {
+  display: flex;
+  align-items: center;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.is-opp .is-icon {
+  width: 28px;
+  height: 28px;
+}
+.is-opp-active td {
+  background: rgb(200 170 110 / 12%);
 }
 .is-icon {
   flex: none;

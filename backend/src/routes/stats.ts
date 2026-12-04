@@ -8,6 +8,7 @@ import { Router, Request, Response } from 'express'
 import { RiotStatsAggregator } from '../services/RiotStatsAggregator.js'
 import { getBuildsByChampion } from '../services/StatsBuildsService.js'
 import { getItemSlotsByChampion } from '../services/StatsItemSlotsService.js'
+import { getItemPathByChampion, parseItemPath } from '../services/StatsItemPathService.js'
 import {
   getRunesByChampion,
   getRuneStatsByChampion,
@@ -993,6 +994,21 @@ getChampionRoute('/item-slots', async (req, res, championId) => {
   const { version, rankTier, role } = statsFilters(req.query)
   const data = await getItemSlotsByChampion({ championId, patch: version, rankTier, role })
   return res.json(data ?? { totalGames: 0, slots: [] })
+}, { error: 'Invalid championId' })
+
+/** GET /api/stats/champions/:championId/item-path?path=3068,3047&opponent=122 — colonnes suivantes du chemin verrouillé + profil de lane + matchups. */
+getChampionRoute('/item-path', async (req, res, championId) => {
+  const { version, rankTier, role } = statsFilters(req.query)
+  const opponentRaw = Number.parseInt(String(req.query.opponent ?? ''), 10)
+  const data = await getItemPathByChampion({
+    championId,
+    patch: version,
+    rankTier,
+    role,
+    locked: parseItemPath(req.query.path),
+    opponentChampionId: Number.isInteger(opponentRaw) && opponentRaw > 0 ? opponentRaw : null,
+  })
+  return res.json(data ?? { locked: [], opponentChampionId: null, lockedGames: 0, slots: [], opponents: [] })
 }, { error: 'Invalid championId' })
 
 /** GET /api/stats/champions/:championId/builds */

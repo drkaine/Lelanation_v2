@@ -27,6 +27,12 @@ import {
   ITEM_ORDER_TABLE,
   itemOrderStatsRows,
 } from "./itemOrderRows.js";
+import {
+  ITEM_PATH_KEY_COLUMNS,
+  ITEM_PATH_SUM_COLUMNS,
+  ITEM_PATH_TABLE,
+  itemPathStatsRows,
+} from "./itemPathRows.js";
 import { playerChampionPoolUpsertFor } from "./playerChampionPoolRows.js";
 import {
   buildGameOrderItemsJson,
@@ -623,6 +629,16 @@ async function upsertItemOrderStats(tx: any, participants: ParsedParticipantDto[
     keyColumns: ITEM_ORDER_KEY_COLUMNS,
     sumColumns: ITEM_ORDER_SUM_COLUMNS,
     rows: itemOrderStatsRows(participants),
+  });
+}
+
+/** Chemin d'achat × adversaire direct, avec sommes de lane — verrou d'item + profil de lane. */
+async function upsertItemPathStats(tx: any, participants: ParsedParticipantDto[]): Promise<void> {
+  await runAdditiveUpsert(tx, {
+    table: ITEM_PATH_TABLE,
+    keyColumns: ITEM_PATH_KEY_COLUMNS,
+    sumColumns: ITEM_PATH_SUM_COLUMNS,
+    rows: itemPathStatsRows(participants),
   });
 }
 
@@ -1418,6 +1434,7 @@ export async function runAggregationTransaction(payload: IngestionJobData): Prom
     await upsertItemSetStats(tx, payload.participants);
     await upsertItemSoloStats(tx, payload.participants);
     await upsertItemOrderStats(tx, payload.participants);
+    await upsertItemPathStats(tx, payload.participants);
     const pool = playerChampionPoolUpsertFor(payload.participants, { shadowPass: isScopedSqlClient() });
     if (pool) await tx.unsafe(pool.query, pool.params as never[]);
     await upsertRuneStats(tx, payload.participants);

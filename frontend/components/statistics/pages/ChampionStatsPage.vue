@@ -1581,6 +1581,9 @@
                   :pending="championItemSlotsPending"
                   :item-name="_itemName"
                   :item-image="itemSlotImage"
+                  :fetch-path="fetchChampionItemPath"
+                  :champion-name="championName"
+                  :champion-image="opponentPortrait"
                 />
               </div>
               <div
@@ -1637,6 +1640,7 @@ import { statisticsFiltersSheetPanelClass } from '~/composables/useStatisticsFil
 import { PAGE_SIZE_OPTIONS } from '~/utils/statistics/statisticsTableFormat'
 import type { RunesSpellsTabCtx } from '~/composables/statistics/statisticsPageCtx'
 import { statsFetch } from '~/utils/statsFetch'
+import type { ItemPathResponse } from '~/utils/statistics/itemPathLock'
 import { trendTiersForLevel, type TrendLevel } from '~/utils/statistics/trendLevel'
 import { apiUrl } from '~/utils/apiUrl'
 import { matchesChampionSearch } from '~/utils/multilingualEntitySearch'
@@ -3389,6 +3393,21 @@ async function loadChampionDashboard() {
   } finally {
     championDashboardPending.value = false
   }
+}
+
+/** Chemin d'items verrouillé (+ adversaire) : colonnes suivantes et profil de lane. */
+function fetchChampionItemPath(query: string): Promise<ItemPathResponse | null> {
+  if (!championId.value) return Promise.resolve(null)
+  const base = overviewQueryParams()
+  const sep = base ? '&' : '?'
+  return statsFetch<ItemPathResponse>(
+    apiUrl(`/api/stats/champions/${championId.value}/item-path${base}${query ? sep + query : ''}`)
+  ).catch(() => null)
+}
+
+function opponentPortrait(id: number): string | null {
+  const full = championByKey(id)?.image?.full
+  return gameVersion.value && full ? getChampionImageUrl(gameVersion.value, full) : null
 }
 
 async function loadChampionItemSlots() {

@@ -101,14 +101,14 @@
             </section>
 
             <div
-              class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,0.9fr)]"
+              class="draft-board statistics-panel-surface grid gap-0 overflow-hidden rounded lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,0.9fr)]"
             >
               <!-- Équipes -->
               <section
                 v-for="team in TEAMS"
                 :key="team"
                 :class="[
-                  'statistics-panel-surface flex flex-col gap-2 rounded p-3',
+                  'draft-cell flex flex-col gap-2 p-3',
                   team === 'enemy' ? 'lg:order-3 2xl:order-4' : 'lg:order-1 2xl:order-2',
                 ]"
               >
@@ -177,7 +177,9 @@
                     />
                     <span v-else class="draft-slot-empty">+</span>
                     <span class="min-w-0 flex-1 truncate text-sm">
-                      {{ champId != null ? championName(champId) : t('statisticsPage.draftPick') }}
+                      <template v-if="champId == null">{{
+                        t('statisticsPage.draftPick')
+                      }}</template>
                     </span>
                     <span v-if="champId != null" class="text-xs text-text/60">
                       {{ formatDraftPercent(championWinrate(index, champId, role)) }}
@@ -206,7 +208,7 @@
                 v-for="side in duoSides"
                 :key="`duo-${side.team}`"
                 :class="[
-                  'statistics-panel-surface flex flex-col gap-2 rounded p-3',
+                  'draft-cell flex flex-col gap-2 p-3',
                   side.team === 'ally' ? 'lg:order-4 2xl:order-1' : 'lg:order-5',
                 ]"
               >
@@ -231,10 +233,7 @@
                       :size="28"
                       rounded="sm"
                     />
-                    <span class="min-w-0 flex-1 truncate text-xs text-text/70">
-                      {{ championName(d.a.championId) }} + {{ championName(d.b.championId) }}
-                    </span>
-                    <span class="text-xs text-text/50">{{ d.cell.games.toLocaleString() }}</span>
+                    <span class="flex-1" />
                     <span :class="['draft-delta', `is-${cellTone(d.cell)}`]">
                       {{ d.cell.winrate != null ? formatDraftPercent(d.cell.winrate) : '—' }}
                     </span>
@@ -245,7 +244,7 @@
 
               <!-- Sélecteur -->
               <section
-                class="statistics-panel-surface flex min-h-[24rem] flex-col gap-3 rounded p-3 lg:order-2 2xl:order-3"
+                class="draft-cell flex min-h-[24rem] flex-col gap-3 p-3 lg:order-2 2xl:order-3"
               >
                 <div class="flex items-center gap-2">
                   <img
@@ -278,9 +277,7 @@
                         :size="32"
                         rounded="sm"
                       />
-                      <span class="min-w-0 flex-1 truncate text-sm">{{
-                        championName(s.championId)
-                      }}</span>
+                      <span class="flex-1" />
                       <img
                         v-if="s.role != null"
                         :src="statsRoleIconPath(roles[s.role])"
@@ -294,9 +291,6 @@
                       >
                       <span class="w-14 text-right text-xs text-text/70">{{
                         formatDraftPercent(s.winrate)
-                      }}</span>
-                      <span class="hidden w-16 text-right text-xs text-text/50 sm:inline">{{
-                        s.games.toLocaleString()
                       }}</span>
                     </button>
                   </li>
@@ -349,9 +343,6 @@
                             :size="28"
                             rounded="sm"
                           />
-                          <span class="hidden truncate text-xs sm:inline">{{
-                            championName(a.championId)
-                          }}</span>
                         </div>
                       </th>
                       <td
@@ -366,9 +357,6 @@
                         <template v-if="cross.matchups[a.role]?.[e.role]?.winrate != null">
                           <span class="block font-semibold">{{
                             formatDraftPercent(cross.matchups[a.role]![e.role]!.winrate!)
-                          }}</span>
-                          <span class="block text-[0.65rem] text-text/50">{{
-                            cross.matchups[a.role]![e.role]!.games.toLocaleString()
                           }}</span>
                         </template>
                         <span v-else class="text-text/40">—</span>
@@ -403,16 +391,8 @@
                     :size="24"
                     rounded="sm"
                   />
-                  <span class="min-w-0 flex-1 truncate text-xs text-text/70">
-                    {{
-                      c.picks
-                        .map(p => championName(p.championId))
-                        .join(c.kind === 'matchup' ? ' vs ' : ' + ')
-                    }}
-                  </span>
-                  <span class="text-xs text-text/50"
-                    >{{ formatDraftPercent(c.winrate) }} · {{ c.games.toLocaleString() }}</span
-                  >
+                  <span class="flex-1" />
+                  <span class="text-xs text-text/50">{{ formatDraftPercent(c.winrate) }}</span>
                   <span :class="['draft-delta', `is-${draftDeltaTone(c.delta)}`]">{{
                     formatDraftDelta(c.delta)
                   }}</span>
@@ -736,6 +716,9 @@ onMounted(async () => {
 }
 .draft-cross-cell.is-bad {
   background: rgb(239 68 68 / 0.18);
+}
+.draft-cell {
+  box-shadow: -1px -1px 0 0 var(--card-border-color-soft-default, rgb(255 255 255 / 0.08));
 }
 .draft-team-label {
   font-family: 'Barlow Condensed', sans-serif;
