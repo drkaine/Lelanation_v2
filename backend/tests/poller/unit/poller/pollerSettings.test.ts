@@ -4,6 +4,8 @@ import { join } from 'path';
 import { describe, expect, it } from 'vitest';
 import {
   defaultTierWeights,
+  duoSettingsOf,
+  DEFAULT_DUO_SETTINGS,
   loadPollerSettings,
   parsePollerSettings,
   platformChoices,
@@ -112,5 +114,34 @@ describe('platformChoices', () => {
     expect(c.find((x) => x.platform === 'kr')?.cluster).toBe('asia');
     expect(c.find((x) => x.platform === 'na1')?.cluster).toBe('americas');
     expect(c.find((x) => x.platform === 'vn2')?.cluster).toBe('sea');
+  });
+});
+
+describe('réglages duo', () => {
+  const base = { platforms: ['kr'], tierWeights: { GOLD: 100 } };
+  const duo = { minGames: 5, minSharePct: 20, retentionDays: 60, maxGamesApart: 30 };
+  it('absents : valeurs par défaut (3 parties, 10 %, 90 j, perte désactivée)', () => {
+    const s = parsePollerSettings(base);
+    expect(s?.duo).toBeUndefined();
+    expect(s && duoSettingsOf(s)).toEqual({ minGames: 3, minSharePct: 10, retentionDays: 90, maxGamesApart: 0 });
+    expect(DEFAULT_DUO_SETTINGS.minGames).toBe(3);
+  });
+  it('valides : gardés', () => {
+    const s = parsePollerSettings({ ...base, duo });
+    expect(s?.duo).toEqual(duo);
+    expect(s && duoSettingsOf(s)).toEqual(duo);
+  });
+  it.each([
+    { minGames: 1 },
+    { minGames: 2.5 },
+    { minSharePct: 0 },
+    { minSharePct: 101 },
+    { retentionDays: 6 },
+    { retentionDays: 366 },
+    { maxGamesApart: -1 },
+    { maxGamesApart: 501 },
+    { minGames: '5' },
+  ])('invalide %o : réglages refusés', (over) => {
+    expect(parsePollerSettings({ ...base, duo: { ...duo, ...over } })).toBeNull();
   });
 });

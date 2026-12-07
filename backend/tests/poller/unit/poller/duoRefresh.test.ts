@@ -82,6 +82,27 @@ describe('refreshPlayerDuos', () => {
     expect(texts[1]).toContain('DELETE FROM player_duos');
   });
 
+  it('réglages Gestion : seuils, rétention et perte du duo après X parties sans le partenaire', async () => {
+    const at = new Date('2026-11-24T03:15:00Z');
+    txMock
+      .mockResolvedValueOnce([{ since: null, until: at }])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ puuid_a: 'z' }, { puuid_a: 'y' }])
+      .mockResolvedValueOnce([]);
+    const { refreshPlayerDuos } = await import('../../../../src/poll-orchestration/DuoRefresh.js');
+    const result = await refreshPlayerDuos({ minGames: 5, minSharePct: 20, retentionDays: 30, maxGamesApart: 10 });
+    expect(result.pairsDeleted).toBe(2);
+    const texts = txMock.mock.calls.map((c) => String(c[0]));
+    const values = txMock.mock.calls.map((c) => c[1] as unknown[]);
+    expect(values[1]).toEqual(expect.arrayContaining([5, 0.2, 30]));
+    // purge : duos existants revus avec les réglages courants
+    expect(texts[2]).toContain('DELETE FROM player_duos');
+    expect(texts[2]).toContain('games_together');
+    expect(texts[2]).toContain('* d.games_a');
+    expect(texts[2]).toContain('game_date > d.last_game_at');
+    expect(values[2]).toEqual(expect.arrayContaining([5, 0.2, 30, 10]));
+  });
+
   it('le cron journalise le résultat, ou l’erreur sans planter', async () => {
     txMock.mockResolvedValueOnce([{ since: null, until: null }]).mockResolvedValueOnce([]);
     const { runDuoRefreshOnce, setupDuoRefresh } = await import('../../../../src/cron/duoRefresh.js');

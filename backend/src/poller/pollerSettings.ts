@@ -2,6 +2,9 @@ import { mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { RegionRouter } from './RegionRouter.js';
 import type { Platform, RegionalCluster } from './types.js';
+import { DEFAULT_DUO_SETTINGS, DUO_SETTINGS_BOUNDS, type DuoSettings } from '../poll-orchestration/duoRules.js';
+
+export { DEFAULT_DUO_SETTINGS, type DuoSettings };
 
 /** Tiers ciblés par le balayage, du plus haut au plus bas. */
 export const POLL_TIERS = [
@@ -31,6 +34,28 @@ export interface PollerSettings {
   tierWeights: TierWeights;
   /** Mode « par région » : poids par région de rate limit (europe, americas, asia, sea) ; absente = `tierWeights`. */
   tierWeightsByRegion?: Partial<Record<RegionalCluster, TierWeights>>;
+  /** Règles des duos ; absentes = DEFAULT_DUO_SETTINGS. */
+  duo?: DuoSettings;
+}
+
+/** Réglages duo valides (entiers dans les bornes), sinon null. */
+function parseDuoSettings(raw: unknown): DuoSettings | null {
+  if (!isRecord(raw)) return null;
+  const value = (key: keyof DuoSettings): number | null => {
+    const v = raw[key];
+    const { min, max } = DUO_SETTINGS_BOUNDS[key];
+    return typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max ? v : null;
+  };
+  const minGames = value('minGames');
+  const minSharePct = value('minSharePct');
+  const retentionDays = value('retentionDays');
+  const maxGamesApart = value('maxGamesApart');
+  if (minGames === null || minSharePct === null || retentionDays === null || maxGamesApart === null) return null;
+  return { minGames, minSharePct, retentionDays, maxGamesApart };
+}
+
+export function duoSettingsOf(settings: PollerSettings): DuoSettings {
+  return settings.duo ?? DEFAULT_DUO_SETTINGS;
 }
 
 function isPlatform(value: unknown): value is Platform {
@@ -88,7 +113,14 @@ export function parsePollerSettings(raw: unknown): PollerSettings | null {
   const platforms = [...new Set<Platform>(raw.platforms)];
   const tierWeights = parseTierWeights(raw.tierWeights);
   if (!tierWeights) return null;
-  if (raw.tierWeightsByRegion === undefined) return { platforms, tierWeights };
+  let duo: DuoSettings | undefined;
+  if (raw.duo !== undefined) {
+    const parsed = parseDuoSettings(raw.duo);
+    if (!parsed) return null;
+    duo = parsed;
+  }
+  const withDuo = <T extends object>(s: T): T & { duo?: DuoSettings } => (duo ? { ...s, duo } : s);
+  if (raw.tierWeightsByRegion === undefined) return withDuo({ platforms, tierWeights });
   if (!isRecord(raw.tierWeightsByRegion)) return null;
   const clusters = new Set(platforms.map((p) => RegionRouter.getCluster(p)));
   const tierWeightsByRegion: Partial<Record<RegionalCluster, TierWeights>> = {};
@@ -98,7 +130,7 @@ export function parsePollerSettings(raw: unknown): PollerSettings | null {
     if (!known || !weights) return null;
     tierWeightsByRegion[known] = weights;
   }
-  return { platforms, tierWeights, tierWeightsByRegion };
+  return withDuo({ platforms, tierWeights, tierWeightsByRegion });
 }
 
 /** Poids d'une plateforme : ceux de sa région de rate limit en mode « par région », sinon ceux de toutes les régions. */

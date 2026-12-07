@@ -1,7 +1,20 @@
 /* En-tête + nav sections (maquette Redesign Statistiques) */
 /* Sous-onglets : .subnav / .subnav-link (assets/css/subnav.css) */
+/* Une seule ligne ; trop large = scroll horizontal, barre fine visible. */
 .statistics .statistics-tabs-bar .subnav {
   border-bottom: none;
+  flex-wrap: nowrap;
+  justify-content: safe center;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-gold-500) transparent;
+}
+.statistics .statistics-tabs-bar .subnav::-webkit-scrollbar {
+  display: block;
+  height: 6px;
+}
+.statistics .statistics-tabs-bar .subnav::-webkit-scrollbar-thumb {
+  background: var(--color-gold-500);
+  border-radius: 3px;
 }
 .statistics .stats-head {
   border-bottom: 1px solid var(--color-gold-500);

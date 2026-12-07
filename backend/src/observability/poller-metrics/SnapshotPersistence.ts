@@ -25,6 +25,9 @@ export class SnapshotPersistence {
   private readonly filePath: string;
   private readonly mirrorPath: string | null;
   private data: Partial<Record<WindowLabel, FullSnapshot>> = {};
+  /** Écritures en file : deux fenêtres simultanées se marchaient dessus sur le même `.tmp`. */
+  private writeChain: Promise<void> = Promise.resolve();
+  private tmpSeq = 0;
 
   constructor(filePath = process.env.OBSERVABILITY_SNAPSHOT_PATH ?? './poller-observability.json') {
     this.filePath = resolvePrimarySnapshotPath(filePath);
@@ -67,11 +70,15 @@ export class SnapshotPersistence {
 
   async save(window: WindowLabel, snapshot: FullSnapshot): Promise<void> {
     this.data[window] = snapshot;
-    const payload = JSON.stringify(this.data, null, 2);
-    const targets = [this.filePath, ...(this.mirrorPath ? [this.mirrorPath] : [])];
-    for (const target of targets) {
-      await this.writeSnapshotTarget(target, payload, window);
-    }
+    const run = this.writeChain.then(async () => {
+      const payload = JSON.stringify(this.data, null, 2);
+      const targets = [this.filePath, ...(this.mirrorPath ? [this.mirrorPath] : [])];
+      for (const target of targets) {
+        await this.writeSnapshotTarget(target, payload, window);
+      }
+    });
+    this.writeChain = run;
+    return run;
   }
 
   getLatest(window: WindowLabel): FullSnapshot | null {
@@ -79,7 +86,8 @@ export class SnapshotPersistence {
   }
 
   private async writeSnapshotTarget(target: string, payload: string, window: WindowLabel | 'startup-mirror-sync'): Promise<void> {
-    const tmp = `${target}.tmp`;
+    this.tmpSeq += 1;
+    const tmp = `${target}.${process.pid}.${this.tmpSeq}.tmp`;
     try {
       await mkdir(dirname(target), { recursive: true });
       await writeFile(tmp, payload, 'utf8');

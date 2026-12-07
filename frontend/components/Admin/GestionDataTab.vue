@@ -84,6 +84,26 @@
         </label>
       </div>
 
+      <h3 class="mb-1 font-semibold">{{ t('gestion.data.duo.title') }}</h3>
+      <p class="mb-3 text-xs text-text/70">{{ t('gestion.data.duo.note') }}</p>
+      <div class="mb-6 grid gap-3 sm:grid-cols-2">
+        <label v-for="key in DUO_KEYS" :key="key" class="flex flex-col text-sm">
+          {{ t(`gestion.data.duo.${key}`) }}
+          <input
+            v-model.number="duo[key]"
+            type="number"
+            step="1"
+            :min="DUO_BOUNDS[key].min"
+            :max="DUO_BOUNDS[key].max"
+            class="rounded border border-primary/40 bg-background px-2 py-1 text-sm"
+            :disabled="busy"
+          />
+          <span class="text-xs text-text/70">{{
+            t(`gestion.data.duo.${key}Help`, DUO_BOUNDS[key])
+          }}</span>
+        </label>
+      </div>
+
       <p
         v-if="message"
         class="mb-3 rounded border px-3 py-2 text-sm"
@@ -110,8 +130,13 @@ import {
   initRegionWeights,
   rebalanceWeights,
   selectedClusters,
+  DUO_BOUNDS,
+  DUO_KEYS,
+  duoValid,
   settingsBody,
+  toDuoSettings,
   weightsTotal,
+  type DuoSettings,
   type Weights,
   type WeightsMode,
 } from '~/utils/pollerWeights'
@@ -136,6 +161,7 @@ const modes: readonly WeightsMode[] = ['all', 'byRegion']
 const mode = ref<WeightsMode>('all')
 const regionWeights = ref<Record<string, Weights>>({})
 const editedRegion = ref('')
+const duo = ref<DuoSettings>(toDuoSettings(undefined))
 
 // Régions de limite (europe, americas, asia, sea) des plateformes cochées.
 const activeClusters = computed(() => selectedClusters(choices.value, platforms.value))
@@ -158,6 +184,7 @@ const total = computed(() => weightsTotal(shownWeights.value))
 const canSave = computed(
   () =>
     platforms.value.length > 0 &&
+    duoValid(duo.value) &&
     (mode.value === 'all'
       ? weightsTotal(weights.value) > 0
       : activeClusters.value.every(c => weightsTotal(regionWeights.value[c] ?? weights.value) > 0))
@@ -225,6 +252,7 @@ async function load() {
     hasPending.value = isRecord(body.pending)
     platforms.value = strings(shown.platforms)
     weights.value = toWeights(shown.tierWeights)
+    duo.value = toDuoSettings(shown.duo)
     const byRegion = isRecord(shown.tierWeightsByRegion) ? shown.tierWeightsByRegion : null
     mode.value = byRegion ? 'byRegion' : 'all'
     regionWeights.value = initRegionWeights(
@@ -252,7 +280,8 @@ async function save() {
           activeClusters.value,
           weights.value,
           mode.value,
-          regionWeights.value
+          regionWeights.value,
+          duo.value
         )
       ),
     })

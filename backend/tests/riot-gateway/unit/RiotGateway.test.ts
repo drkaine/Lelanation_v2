@@ -41,11 +41,11 @@ describe('RiotGateway', () => {
     await RiotGateway.resetInstance();
   });
 
-  test('personal_dispatch_spacing_targets_95pct_of_120s_limit_when_no_override', () => {
+  test('personal_dispatch_spacing_targets_98pct_of_120s_limit_when_no_override', () => {
     const override = process.env.PERSONAL_MIN_DISPATCH_INTERVAL_MS;
     delete process.env.PERSONAL_MIN_DISPATCH_INTERVAL_MS;
     try {
-      expect(riotConfig.personalDispatchSpacingMs(100)).toBe(Math.ceil(120_000 / 95));
+      expect(riotConfig.personalDispatchSpacingMs(100)).toBe(Math.ceil(120_000 / 98));
     } finally {
       process.env.PERSONAL_MIN_DISPATCH_INTERVAL_MS = override;
     }

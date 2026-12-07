@@ -30,11 +30,13 @@ describe('buildRegionCompare', () => {
       [summary('EUW1', 200, { surrender: 50, early_surrender: 10, afk: 20 })],
       [],
       [],
+      [{ region: 'EUW1', duos: 42 }],
     );
     expect(r.regions).toEqual([
       {
         region: 'EUW1',
         matches: 200,
+        duos: 42,
         surrenderRate: 25,
         earlySurrenderRate: 5,
         afkRate: 1,
@@ -42,6 +44,11 @@ describe('buildRegionCompare', () => {
         avgKills: 30,
       },
     ]);
+  });
+
+  it('région sans duo : 0', () => {
+    const r = buildRegionCompare([summary('EUW1', 200)], [], []);
+    expect(r.regions[0]?.duos).toBe(0);
   });
 
   it('régions sous le seuil de matchs exclues', () => {
@@ -97,12 +104,16 @@ describe('getRegionCompare', () => {
     resetRegionCompareCache();
   });
 
-  it('3 requêtes filtrées par patch, toutes régions, mises en cache', async () => {
+  it('4 requêtes filtrées par patch, toutes régions, mises en cache', async () => {
     queryMock.mockResolvedValue([]);
     await getRegionCompare('16.23');
     await getRegionCompare('16.23');
-    expect(queryMock).toHaveBeenCalledTimes(3);
-    for (const [sql] of queryMock.mock.calls) {
+    expect(queryMock).toHaveBeenCalledTimes(4);
+    const calls = queryMock.mock.calls.map(([sql]) => String(sql));
+    const duoSql = calls.find((sql) => sql.includes('player_duo_games'));
+    expect(duoSql).toContain("d.patch = '16.23'");
+    expect(duoSql).toContain('COUNT(DISTINCT');
+    for (const sql of calls.filter((x) => x !== duoSql)) {
       expect(sql).toContain("m.patch = '16.23'");
       expect(sql).toContain('GROUP BY');
       expect(sql).toContain('m.region');

@@ -146,14 +146,18 @@ export type AcrossSlotItem = {
 /** Items tous slots confondus (parties et victoires sommées), pickrate sur `totalGames`. */
 export function itemsAcrossSlots(
   columns: readonly {
+    slot?: number
     items: readonly { itemId: number; games: number; wins?: number; winrate: number }[]
   }[],
-  totalGames: number
+  totalGames: number,
+  opts: { excludeIds?: ReadonlySet<number> } = {}
 ): AcrossSlotItem[] {
   const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 10_000) / 100 : 0)
   const acc = new Map<number, { games: number; wins: number }>()
   for (const col of columns) {
+    if (col.slot === 0) continue // bottes
     for (const it of col.items) {
+      if (opts.excludeIds?.has(it.itemId)) continue
       const cur = acc.get(it.itemId) ?? { games: 0, wins: 0 }
       cur.games += it.games
       cur.wins += it.wins ?? Math.round((it.winrate * it.games) / 100)

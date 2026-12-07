@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { afkByRole, duoBansByPair, duoPicksByPair, duosByRolePair } from '../teamMiscTable'
+import {
+  afkByRole,
+  duoBansByPair,
+  duoPicksByPair,
+  duosByRolePair,
+  sortAfkLines,
+  sortDuoLines,
+} from '../teamMiscTable'
 import type {
   TeamMiscAfkRow,
   TeamMiscDuoBanRow,
@@ -219,5 +226,60 @@ describe('duoBansByPair', () => {
       { championId: 7, bans: 5, rate: 25 },
       { championId: 9, bans: 4, rate: 20 },
     ])
+  })
+})
+
+describe('tri des tableaux Duos & AFK', () => {
+  const lines = afkByRole(afk, [])
+  it('AFK : par taux desc puis asc ; rôle dans l’ordre des rôles ; aucun tri = ordre reçu', () => {
+    expect(sortAfkLines(lines, 'rate', 'desc').map(l => l.role)).toEqual(['TOP', 'UTILITY'])
+    expect(sortAfkLines(lines, 'rate', 'asc').map(l => l.role)).toEqual(['UTILITY', 'TOP'])
+    expect(sortAfkLines(lines, 'role', 'desc').map(l => l.role)).toEqual(['UTILITY', 'TOP'])
+    expect(sortAfkLines(lines, null, 'desc')).toEqual(lines)
+  })
+  it('AFK : côté bleu et rouge par taux', () => {
+    expect(sortAfkLines(lines, 'red', 'desc')[0]?.role).toBe('TOP')
+    expect(sortAfkLines(lines, 'blue', 'asc')[0]?.role).toBe('UTILITY')
+  })
+  it('duos : par parties, winrate, abandon, AFK ; ne modifie pas l’entrée', () => {
+    const a = {
+      roleA: 'TOP',
+      roleB: 'JUNGLE',
+      games: 10,
+      wins: 6,
+      winrate: 60,
+      share: 50,
+      surrenderForRate: 1,
+      surrenderAgainstRate: 9,
+      afkRate: 2,
+      blue: { games: 5, wins: 2, winrate: 40 },
+      red: { games: 5, wins: 4, winrate: 80 },
+    }
+    const b = {
+      ...a,
+      roleA: 'MIDDLE',
+      roleB: 'JUNGLE',
+      games: 20,
+      winrate: 40,
+      surrenderForRate: 5,
+      surrenderAgainstRate: 0,
+      afkRate: 1,
+      blue: { games: 10, wins: 6, winrate: 60 },
+      red: { games: 10, wins: 2, winrate: 20 },
+    }
+    const o = { own: 0, enemy: 0 }
+    const objectives = { dragons: o, barons: o, towers: o, grubs: o, heralds: o }
+    const duoLines = [a, b].map(l => ({ ...l, objectives }))
+    const ids = (k: Parameters<typeof sortDuoLines>[1], d: 'asc' | 'desc') =>
+      sortDuoLines(duoLines, k, d).map(l => l.roleA)
+    expect(ids('games', 'desc')).toEqual(['MIDDLE', 'TOP'])
+    expect(ids('winrate', 'desc')).toEqual(['TOP', 'MIDDLE'])
+    expect(ids('surrenderFor', 'desc')).toEqual(['MIDDLE', 'TOP'])
+    expect(ids('surrenderAgainst', 'desc')).toEqual(['TOP', 'MIDDLE'])
+    expect(ids('afk', 'asc')).toEqual(['MIDDLE', 'TOP'])
+    expect(ids('blue', 'desc')).toEqual(['MIDDLE', 'TOP'])
+    expect(ids('red', 'desc')).toEqual(['TOP', 'MIDDLE'])
+    expect(ids('pair', 'asc')).toEqual(['TOP', 'MIDDLE'])
+    expect(duoLines.map(l => l.roleA)).toEqual(['TOP', 'MIDDLE'])
   })
 })

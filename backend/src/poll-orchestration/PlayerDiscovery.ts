@@ -84,21 +84,27 @@ export class PlayerDiscovery {
           -- Tour numéroté sur toutes les cibles du jour (pollées comprises) : il avance avec les polls.
           -- Numéroté après le filtre, la 1re cible restante a toujours le tour 1 et EUW1 gagne chaque
           -- égalité : KR n'était plus pollé tant qu'EUW1 avait des cibles (27/11).
+          -- Cibles déjà triées par tour, players lu par clé primaire et arrêt au LIMIT.
+          -- Un JOIN plat faisait un seq scan des 5,2 M joueurs (1,84 s → 0,26 s, 07/12).
           SELECT p.puuid, p.region, p.last_polled_at, r.turn
           FROM (
-            SELECT t.puuid,
+            SELECT t.puuid, t.region,
                    ROW_NUMBER() OVER (PARTITION BY t.region, t.rank_tier ORDER BY t.puuid) / w.weight AS turn
             FROM poll_targets t
             JOIN unnest(${weightRegions}::text[], ${weightTiers}::text[], ${weightValues}::float8[]) AS w(region, tier, weight)
               ON w.region = t.region::text AND w.tier = t.rank_tier::text AND w.weight > 0
             WHERE t.day = ${day}::date
               AND t.region::text = ANY(${regions}::text[])
+            ORDER BY turn, t.region
           ) r
-          JOIN players p ON p.puuid = r.puuid
-          WHERE (p.last_polled_at IS NULL OR p.last_polled_at < ${dayStart})
-            AND ${duoPolledTodayFilter(dayStart)}
-            AND NOT (p.puuid = ANY(${sql.array([...this.pending])}::text[]))
-          ORDER BY turn, region
+          CROSS JOIN LATERAL (
+            SELECT p.puuid, p.region, p.last_polled_at FROM players p
+            WHERE p.puuid = r.puuid
+              AND (p.last_polled_at IS NULL OR p.last_polled_at < ${dayStart})
+              AND ${duoPolledTodayFilter(dayStart)}
+              AND NOT (p.puuid = ANY(${sql.array([...this.pending])}::text[]))
+          ) p
+          ORDER BY r.turn, r.region
           LIMIT ${safeLimit * 2}
         ) p
         ORDER BY p.turn, p.region
@@ -213,6 +219,6 @@ export class PlayerDiscovery {
             WHERE puuid = ${puuid}
           `,
     );
-    orchestrationLogger.info({ component: 'PlayerDiscovery', puuid }, 'player last_seen updated');
+    orchestrationLogger.debug({ component: 'PlayerDiscovery', puuid }, 'player last_seen updated');
   }
 }

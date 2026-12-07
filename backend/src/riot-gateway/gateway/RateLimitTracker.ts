@@ -1,3 +1,4 @@
+import { IntervalGate } from '../../logging/logGates.js';
 import { riotConfig } from '../config/riotConfig.js';
 import { gatewayLogger } from '../logger.js';
 import type { BucketState } from '../types.js';
@@ -28,6 +29,8 @@ export class RateLimitTracker {
   private globalInFlight = 0;
   private readonly methodInFlight = new Map<string, number>();
   private safetyMargin: number;
+
+  private readonly nearLimitLogGate = new IntervalGate(60_000);
 
   constructor(safetyMargin = riotConfig.safetyMargin) {
     this.safetyMargin = safetyMargin;
@@ -256,7 +259,12 @@ export class RateLimitTracker {
     for (const bucket of buckets) {
       const safe = bucket.safeLimit(this.safetyMargin);
       if (isNearLimit(bucket.used, safe)) {
-        gatewayLogger.warn(
+        // À 98 % de cible on est près de la limite en continu : warn 1×/min/bucket, sinon debug.
+        const logNear = this.nearLimitLogGate.allow(`${bucket.bucketId}:${bucket.windowMs}`)
+          ? gatewayLogger.warn
+          : gatewayLogger.debug;
+        logNear.call(
+          gatewayLogger,
           {
             component: 'RateLimitTracker',
             event: 'bucket_near_limit',

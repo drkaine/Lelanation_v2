@@ -2,6 +2,7 @@ import { riotConfig } from '../riot-gateway/config/riotConfig.js';
 import type { ApiKeyType, GatewayStatus } from '../riot-gateway/types.js';
 import { ExponentialMovingAverage } from './ExponentialMovingAverage.js';
 import { LimitChangeDetector } from './LimitChangeDetector.js';
+import { ChangeGate } from '../logging/logGates.js';
 import { tunerLogger } from './TuningLogger.js';
 import type { SessionFeedback, TunerSnapshot, TuningContext, TuningParams } from './types.js';
 
@@ -92,6 +93,7 @@ export class PollerTuner {
   private effectiveSafetyMargin = riotConfig.safetyMargin;
   private sessionsWithout429 = 0;
   private utilizationCorrection = 1.0;
+  private readonly paramsLogGate = new ChangeGate();
   private sessionsSinceCorrection = 0;
   private utilizationSamples: number[] = [];
   private readonly correctionStep = 0.1;
@@ -377,7 +379,20 @@ export class PollerTuner {
       this.consecutiveMinParams = 0;
     }
 
-    tunerLogger.info(
+    // Info seulement quand les params clés bougent ; sinon debug (1 log/session = bruit).
+    const paramsSignature = [
+      params.batchSize,
+      params.maxConcurrentSessions,
+      params.maxConcurrentPlayers,
+      params.maxConcurrentMatchFetches,
+      params.targetRps,
+      this.utilizationCorrection,
+    ].join('|');
+    const logParams = this.paramsLogGate.changed('params', paramsSignature)
+      ? tunerLogger.info
+      : tunerLogger.debug;
+    logParams.call(
+      tunerLogger,
       {
         component: 'poller-tuner',
         event: 'params_computed',
@@ -443,12 +458,15 @@ export class PollerTuner {
         ? riotConfig.personalTargetUtilizationPct * 100
         : (1 - riotConfig.safetyMargin) * 100;
 
+    const correctionBefore = this.utilizationCorrection;
     if (avgUtilization < targetUtilization * 0.8) {
       this.utilizationCorrection = Math.min(
         this.correctionMax,
         this.utilizationCorrection + this.correctionStep,
       );
-      tunerLogger.info(
+      // Au plafond : plus d'info à chaque session (bruit), debug seulement.
+      (this.utilizationCorrection !== correctionBefore ? tunerLogger.info : tunerLogger.debug).call(
+        tunerLogger,
         {
           component: 'poller-tuner',
           event: 'utilization_correction_up',
@@ -463,7 +481,8 @@ export class PollerTuner {
         this.correctionMin,
         this.utilizationCorrection - this.correctionStep,
       );
-      tunerLogger.warn(
+      (this.utilizationCorrection !== correctionBefore ? tunerLogger.warn : tunerLogger.debug).call(
+        tunerLogger,
         {
           component: 'poller-tuner',
           event: 'utilization_correction_down',

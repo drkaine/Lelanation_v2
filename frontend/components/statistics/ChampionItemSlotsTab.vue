@@ -346,15 +346,19 @@ const pathPending = ref(false)
 let pathRequest = 0
 
 const lockColumns = computed(() => mergeLockedColumns(columns.value, pathData.value, locked.value))
-/** Cartes en plus : items tous slots confondus (suivent le verrou / l'adversaire). */
+/** Cartes en plus : items tous slots confondus, hors bottes et starters (suivent le verrou / l'adversaire). */
 const acrossCards = computed(() => {
+  const excludeIds = new Set(starters.value.flatMap(set => set.items))
   const filtered =
     (hasItemLock(locked.value) || opponent.value !== null) && (pathData.value?.lockedGames ?? 0) > 0
   const total = filtered ? (pathData.value?.lockedGames ?? 0) : (props.data?.totalGames ?? 0)
-  const { popular, winning } = popularAndWinning(itemsAcrossSlots(lockColumns.value, total), {
-    limit: 8,
-    minShare: 0.02,
-  })
+  const { popular, winning } = popularAndWinning(
+    itemsAcrossSlots(lockColumns.value, total, { excludeIds }),
+    {
+      limit: 8,
+      minShare: 0.02,
+    }
+  )
   return [
     { key: 'popular', items: popular },
     { key: 'winning', items: winning },

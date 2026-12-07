@@ -19,13 +19,13 @@ import type {
 export class MetricsStore {
   private static instance: MetricsStore | null = null;
 
-  readonly gateway = new CircularBuffer<GatewayRequestEvent>(10_000);
+  readonly gateway = new CircularBuffer<GatewayRequestEvent>(150_000);
   readonly tokenSnap = new CircularBuffer<TokenSnapshotEvent>(8_640);
   readonly saturation = new CircularBuffer<RateLimitSaturationEvent>(500);
   readonly pollSession = new CircularBuffer<PollSessionEvent>(500);
-  readonly playerEvents = new CircularBuffer<PlayerEvent>(50_000);
+  readonly playerEvents = new CircularBuffer<PlayerEvent>(100_000);
   readonly rankEvents = new CircularBuffer<RankEvent>(100_000);
-  readonly matchDiscovery = new CircularBuffer<MatchDiscoveryEvent>(100_000);
+  readonly matchDiscovery = new CircularBuffer<MatchDiscoveryEvent>(150_000);
   readonly matchFetch = new CircularBuffer<MatchFetchEvent>(50_000);
   readonly ingestionQueue = new CircularBuffer<IngestionQueueEvent>(50_000);
   readonly ingestionWorker = new CircularBuffer<IngestionWorkerEvent>(50_000);

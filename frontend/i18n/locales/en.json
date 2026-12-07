@@ -755,7 +755,7 @@
     "lelarivaExportDivisionsCombined": "Combined divisions",
     "tabObjectives": "Objectives",
     "tabSurrender": "Surrender by division",
-    "tabTeamMisc": "Misc",
+    "tabTeamMisc": "Duos & AFK",
     "teamMiscBlue": "Blue",
     "teamMiscRed": "Red",
     "teamMiscAfkTitle": "AFK by role",
@@ -1863,7 +1863,10 @@
     "itemSlotN": "Item {n}",
     "itemSlotsEmpty": "Not enough games for items by slot.",
     "itemSlotWr": "WR",
-    "itemCardSection": { "popular": "Most popular (all slots)", "winning": "Best winrate (all slots)" },
+    "itemCardSection": {
+      "popular": "Most popular (all slots)",
+      "winning": "Best winrate (all slots)"
+    },
     "itemLockHint": "Click an item in any column to lock it: the other columns adapt.",
     "itemLockActive": "Locked path · {games} games",
     "itemLockReset": "Reset",
@@ -2704,6 +2707,7 @@
     "regionsSummaryTitle": "Summary by region",
     "regionsSummaryHint": "Red: highest value, green: lowest. Regions with at least 100 matches.",
     "regionsMatches": "Matches",
+    "regionsDuos": "Duos",
     "regionsSurrender": "Surrender",
     "regionsEarlySurrender": "Surrender before 20 min",
     "regionsAfk": "AFK (per player)",
@@ -4562,7 +4566,19 @@
       "saveError": "Invalid settings or server error.",
       "loadError": "Could not load the settings.",
       "scheduleNote": "Saved changes apply the next day at 00:00 (server time), when the daily sweep starts: the poller then restarts with the new settings.",
-      "pendingNote": "Changes are scheduled for tomorrow 00:00 (below). Current settings stay active until then; saving again replaces the schedule."
+      "pendingNote": "Changes are scheduled for tomorrow 00:00 (below). Current settings stay active until then; saving again replaces the schedule.",
+      "duo": {
+        "title": "Duos",
+        "note": "Two players are a duo when they often play on the same team. Existing duos are re-checked every night (03:15 UTC) with these rules.",
+        "minGames": "Minimum games together",
+        "minGamesHelp": "Between {min} and {max}.",
+        "minSharePct": "Minimum share of each player's games (%)",
+        "minSharePctHelp": "Between {min} and {max}%. E.g. 10: at least 10% of each player's games together.",
+        "retentionDays": "Forget after (days without a shared game)",
+        "retentionDaysHelp": "Between {min} and {max} days. Also the window used to count games.",
+        "maxGamesApart": "Drop the duo after X games without the partner",
+        "maxGamesApartHelp": "Between {min} and {max}; 0 = off. Counted since their last day together."
+      }
     },
     "otp": {
       "title": "OTP players",

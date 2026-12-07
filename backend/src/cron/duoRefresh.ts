@@ -1,11 +1,15 @@
 import cron from 'node-cron'
 import { refreshPlayerDuos } from '../poll-orchestration/DuoRefresh.js'
 import { createCronLogger } from '../utils/cronLogger.js'
+import { duoSettingsOf, loadPollerSettings, pollerSettingsFile } from '../poller/pollerSettings.js'
+import { POLLER_PLATFORMS } from '../poller/utils/pollerScope.js'
 
 export async function runDuoRefreshOnce(): Promise<void> {
   const log = createCronLogger('duoRefresh')
   try {
-    const result = await refreshPlayerDuos()
+    // Réglages actifs de Gestion > Data, relus à chaque passage.
+    const settings = loadPollerSettings(pollerSettingsFile(), POLLER_PLATFORMS)
+    const result = await refreshPlayerDuos(duoSettingsOf(settings))
     await log.info('Duo refresh done', result)
   } catch (error) {
     await log.error('Duo refresh failed', { error: String(error) })

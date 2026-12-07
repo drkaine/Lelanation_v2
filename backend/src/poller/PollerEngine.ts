@@ -31,7 +31,7 @@ export class PollerEngine {
     const session = new PollSession(players, options, this.eventBus);
     this.sessions.set(session.sessionId, session);
 
-    pollerLogger.info(
+    pollerLogger.debug(
       {
         component: 'PollerEngine',
         sessionId: session.sessionId,

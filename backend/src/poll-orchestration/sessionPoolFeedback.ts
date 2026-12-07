@@ -1,5 +1,6 @@
 import type { MetricsStore } from '../observability/poller-metrics/MetricsStore.js';
 import { percentileOf } from '../observability/poller-metrics/math.js';
+import { busiestAppBucket } from '../riot-gateway/gateway/busiestAppBucket.js';
 import type { RiotGateway } from '../riot-gateway/gateway/RiotGateway.js';
 import type { SessionStats } from '../poller/types.js';
 import type { SessionFeedback } from '../tuner/types.js';
@@ -37,8 +38,6 @@ export function buildSessionFeedback(
 }
 
 export function getTokenPct120s(gateway: RiotGateway): number {
-  const util = gateway
-    .getStatus()
-    .metrics.tokenUtilization.find((b) => b.bucketId.includes('120000'));
+  const util = busiestAppBucket(gateway.getStatus().metrics.tokenUtilization, 120_000, (b) => b.pct);
   return util?.pct ?? 0;
 }

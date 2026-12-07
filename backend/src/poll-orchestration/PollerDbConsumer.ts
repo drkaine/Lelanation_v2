@@ -327,7 +327,7 @@ export class PollerDbConsumer {
           skipReason: 'missing_rank',
           rankSource,
         });
-        orchestrationLogger.info({ component: 'PollerDbConsumer', matchId }, 'match skipped (rank gate not ready for ingestion)');
+        orchestrationLogger.debug({ component: 'PollerDbConsumer', matchId }, 'match skipped (rank gate not ready for ingestion)');
         return;
       }
 
@@ -342,7 +342,7 @@ export class PollerDbConsumer {
       queued = true;
 
       recordIngestionQueue({ matchId, patch, rank, type: 'queued', rankSource });
-      orchestrationLogger.info(
+      orchestrationLogger.debug(
         { component: 'PollerDbConsumer', matchId, patch, rank, queueJobId: matchId },
         'match queued for ingestion',
       );
@@ -391,7 +391,7 @@ export class PollerDbConsumer {
     try {
       await this.playerDiscovery.updateLastSeen(event.player.puuid, gamesPerDayAfterPoll(event, Date.now()));
 
-      orchestrationLogger.info(
+      orchestrationLogger.debug(
         {
           component: 'PollerDbConsumer',
           puuid: event.player.puuid,
@@ -422,7 +422,7 @@ export class PollerDbConsumer {
       await this.tryFlushMatch(matchId, true);
     }
 
-    orchestrationLogger.info(
+    orchestrationLogger.debug(
       {
         component: 'PollerDbConsumer',
         sessionId: event.sessionId,

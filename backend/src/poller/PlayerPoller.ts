@@ -187,7 +187,7 @@ export class PlayerPoller {
         this.onStatsDelta({ matchIdsSkipped: skipped });
       }
 
-      pollerLogger.info(
+      pollerLogger.debug(
         {
           component: 'PlayerPoller',
           sessionId: this.sessionId,
@@ -262,7 +262,7 @@ export class PlayerPoller {
         sinceTimestamp: this.player.sinceTimestamp ?? this.config.sinceTimestamp,
       });
 
-      pollerLogger.info(
+      pollerLogger.debug(
         {
           component: 'PlayerPoller',
           sessionId: this.sessionId,

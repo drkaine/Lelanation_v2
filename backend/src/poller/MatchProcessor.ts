@@ -113,7 +113,7 @@ export class MatchProcessor {
     });
 
     if (!this.config.resolveParticipantRanks) {
-      pollerLogger.info(
+      pollerLogger.debug(
         {
           component: 'MatchProcessor',
           sessionId: this.sessionId,
@@ -256,7 +256,7 @@ export class MatchProcessor {
       });
     }
 
-    pollerLogger.info(
+    pollerLogger.debug(
       {
         component: 'MatchProcessor',
         sessionId: this.sessionId,

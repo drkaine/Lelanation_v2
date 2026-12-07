@@ -135,7 +135,7 @@ describe('PollerTuner', () => {
       tuner.recordSession(feedback({ totalGatewayRequests: 1, playersCompleted: 1 }));
     }
     const params = tuner.compute(ctx(buildGatewayStatus(99, 19), 200));
-    expect(params.targetRps).toBeCloseTo(Math.floor(99 * 0.95) / 120, 5);
+    expect(params.targetRps).toBeCloseTo(Math.floor(99 * (riotConfig.personalTargetUtilizationPct)) / 120, 5);
     expect(params.maxConcurrentPlayers).toBeLessThanOrEqual(2);
     expect(params.maxConcurrentMatchFetches).toBeLessThanOrEqual(4);
     expect(params.participantRankConcurrency).toBeLessThanOrEqual(2);

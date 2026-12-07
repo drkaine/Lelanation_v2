@@ -3,6 +3,8 @@
 export interface RegionSummary {
   region: string
   matches: number
+  /** Paires de duo distinctes vues sur la période. */
+  duos: number
   surrenderRate: number
   earlySurrenderRate: number
   afkRate: number
@@ -51,7 +53,9 @@ function isRegionCompare(v: unknown): v is RegionCompareData {
 }
 
 export function parseRegionCompare(v: unknown): RegionCompareData {
-  return isRegionCompare(v) ? v : emptyRegionCompare()
+  if (!isRegionCompare(v)) return emptyRegionCompare()
+  // API antérieure au compte des duos : champ absent → 0.
+  return { ...v, regions: v.regions.map(r => ({ ...r, duos: Number(r.duos ?? 0) })) }
 }
 
 /** Région max et min sur une métrique (au moins 2 régions). */

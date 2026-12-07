@@ -20,6 +20,7 @@ const regionNames = computed(() => data.value.regions.map(r => r.region))
 
 const metrics: { key: RegionMetric; label: string; unit: 'pct' | 'num' }[] = [
   { key: 'matches', label: 'statisticsPage.regionsMatches', unit: 'num' },
+  { key: 'duos', label: 'statisticsPage.regionsDuos', unit: 'num' },
   { key: 'surrenderRate', label: 'statisticsPage.regionsSurrender', unit: 'pct' },
   { key: 'earlySurrenderRate', label: 'statisticsPage.regionsEarlySurrender', unit: 'pct' },
   { key: 'afkRate', label: 'statisticsPage.regionsAfk', unit: 'pct' },
@@ -30,7 +31,7 @@ const extremes = computed(() =>
   Object.fromEntries(metrics.map(m => [m.key, extremeRegions(data.value.regions, m.key)]))
 )
 function cellClass(metric: RegionMetric, region: string): string {
-  if (metric === 'matches') return ''
+  if (metric === 'matches' || metric === 'duos') return ''
   const e = extremes.value[metric]
   if (e?.high === region) return 'font-semibold text-red-400'
   if (e?.low === region) return 'font-semibold text-emerald-400'

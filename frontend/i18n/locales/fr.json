@@ -755,7 +755,7 @@
     "lelarivaExportDivisionsCombined": "Divisions combinées",
     "tabObjectives": "Objectifs",
     "tabSurrender": "Surrender par division",
-    "tabTeamMisc": "Divers",
+    "tabTeamMisc": "Duos & AFK",
     "teamMiscBlue": "Bleu",
     "teamMiscRed": "Rouge",
     "teamMiscAfkTitle": "AFK par rôle",
@@ -1864,7 +1864,10 @@
     "itemSlotN": "Item {n}",
     "itemSlotsEmpty": "Pas assez de parties pour les items par slot.",
     "itemSlotWr": "WR",
-    "itemCardSection": { "popular": "Plus populaires (tous slots)", "winning": "Meilleur winrate (tous slots)" },
+    "itemCardSection": {
+      "popular": "Plus populaires (tous slots)",
+      "winning": "Meilleur winrate (tous slots)"
+    },
     "itemLockHint": "Clique un item de n’importe quelle colonne pour le verrouiller : les autres colonnes s’adaptent.",
     "itemLockActive": "Chemin verrouillé · {games} parties",
     "itemLockReset": "Réinitialiser",
@@ -2704,6 +2707,7 @@
     "regionsSummaryTitle": "Résumé par région",
     "regionsSummaryHint": "Rouge : valeur la plus haute, vert : la plus basse. Régions avec au moins 100 matchs.",
     "regionsMatches": "Matchs",
+    "regionsDuos": "Duos",
     "regionsSurrender": "Surrender",
     "regionsEarlySurrender": "Surrender avant 20 min",
     "regionsAfk": "AFK (par joueur)",
@@ -4562,7 +4566,19 @@
       "saveError": "Réglages invalides ou erreur serveur.",
       "loadError": "Impossible de charger les réglages.",
       "scheduleNote": "Les changements enregistrés s'appliquent le lendemain à 00 h (heure du serveur), au début du balayage du jour : le poller redémarre alors avec les nouveaux réglages.",
-      "pendingNote": "Des changements sont programmés pour demain 00 h (ci-dessous). Les réglages actuels restent actifs d'ici là ; un nouvel enregistrement remplace la programmation."
+      "pendingNote": "Des changements sont programmés pour demain 00 h (ci-dessous). Les réglages actuels restent actifs d'ici là ; un nouvel enregistrement remplace la programmation.",
+      "duo": {
+        "title": "Duos",
+        "note": "Deux joueurs sont un duo s'ils jouent assez souvent dans la même équipe. Les duos existants sont revus chaque nuit (03 h 15 UTC) avec ces règles.",
+        "minGames": "Parties ensemble minimum",
+        "minGamesHelp": "Entre {min} et {max}.",
+        "minSharePct": "Part minimale des parties de chaque joueur (%)",
+        "minSharePctHelp": "Entre {min} et {max} %. Ex. 10 : au moins 10 % des parties de chacun ensemble.",
+        "retentionDays": "Oubli après (jours sans partie commune)",
+        "retentionDaysHelp": "Entre {min} et {max} jours. Fenêtre aussi utilisée pour compter les parties.",
+        "maxGamesApart": "Perte du duo après X parties sans le partenaire",
+        "maxGamesApartHelp": "Entre {min} et {max} ; 0 = désactivé. Compté depuis leur dernier jour ensemble."
+      }
     },
     "otp": {
       "title": "Joueurs OTP",

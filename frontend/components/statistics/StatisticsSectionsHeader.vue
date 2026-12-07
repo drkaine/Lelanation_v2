@@ -65,11 +65,16 @@ const localePath = useLocalePath()
   flex-direction: column;
   gap: 20px;
 }
+/* Une seule ligne ; trop large = scroll horizontal, barre fine visible. */
 .statistics .stats-nav {
   display: flex;
+  flex-wrap: nowrap;
+  justify-content: safe center;
   gap: 4px;
+  max-width: 100%;
   overflow-x: auto;
-  scrollbar-width: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-gold-500) transparent;
 }
 .statistics .stats-nav-link {
   padding: 12px 16px;

@@ -279,3 +279,66 @@ export function duoBansByPair(
   }
   return out
 }
+
+export type SortDirection = 'asc' | 'desc'
+export type AfkSortKey = 'role' | 'games' | 'afk' | 'rate' | 'blue' | 'red'
+export type DuoSortKey =
+  | 'pair'
+  | 'games'
+  | 'winrate'
+  | 'share'
+  | 'blue'
+  | 'red'
+  | 'surrenderFor'
+  | 'surrenderAgainst'
+  | 'afk'
+
+function roleRank(role: string): number {
+  const i = ROLE_ORDER.indexOf(role)
+  return i < 0 ? ROLE_ORDER.length : i
+}
+
+/** Copie triée ; égalité = ordre reçu. */
+function sortedBy<T>(lines: readonly T[], value: (line: T) => number, dir: SortDirection): T[] {
+  const sign = dir === 'asc' ? 1 : -1
+  return [...lines].sort((x, y) => sign * (value(x) - value(y)))
+}
+
+const AFK_VALUE: Record<AfkSortKey, (l: AfkRoleLine) => number> = {
+  role: l => roleRank(l.role),
+  games: l => l.games,
+  afk: l => l.afk,
+  rate: l => l.rate,
+  blue: l => l.blue.rate,
+  red: l => l.red.rate,
+}
+
+const DUO_VALUE: Record<DuoSortKey, (l: DuoPairLine) => number> = {
+  pair: l => roleRank(l.roleA) * ROLE_ORDER.length + roleRank(l.roleB),
+  games: l => l.games,
+  winrate: l => l.winrate,
+  share: l => l.share,
+  blue: l => l.blue.winrate,
+  red: l => l.red.winrate,
+  surrenderFor: l => l.surrenderForRate,
+  surrenderAgainst: l => l.surrenderAgainstRate,
+  afk: l => l.afkRate,
+}
+
+/** Tri par colonne du tableau AFK ; `null` = ordre reçu. */
+export function sortAfkLines(
+  lines: readonly AfkRoleLine[],
+  key: AfkSortKey | null,
+  dir: SortDirection
+): AfkRoleLine[] {
+  return key ? sortedBy(lines, AFK_VALUE[key], dir) : [...lines]
+}
+
+/** Tri par colonne du tableau des duos ; `null` = ordre reçu. */
+export function sortDuoLines(
+  lines: readonly DuoPairLine[],
+  key: DuoSortKey | null,
+  dir: SortDirection
+): DuoPairLine[] {
+  return key ? sortedBy(lines, DUO_VALUE[key], dir) : [...lines]
+}

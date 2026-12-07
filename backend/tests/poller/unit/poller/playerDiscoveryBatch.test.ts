@@ -95,7 +95,7 @@ describe('PlayerDiscovery.fetchNextBatch', () => {
     sqlMock.mockResolvedValue([]);
     await new PlayerDiscovery().fetchNextBatch(4);
     const [query] = sqlMock.mock.calls[0];
-    expect(query).toMatch(/ORDER BY turn, region\s/);
+    expect(query).toMatch(/ORDER BY r\.turn, r\.region\s/);
   });
 
   it('tour calculé sur toutes les cibles du jour, avant le filtre « déjà pollé » (sinon une région affame l’autre)', async () => {
@@ -108,7 +108,7 @@ describe('PlayerDiscovery.fetchNextBatch', () => {
     expect(closed).toBeGreaterThan(rank);
     expect(query.indexOf('last_polled_at IS NULL')).toBeGreaterThan(closed);
     expect(query.slice(rank, closed)).not.toContain('players');
-    expect(query).toContain('JOIN players p ON p.puuid = r.puuid');
+    expect(query).toMatch(/CROSS JOIN LATERAL \([\s\S]*FROM players p\s+WHERE p\.puuid = r\.puuid/);
   });
 
   it('exclut les joueurs dont un duo a été pollé aujourd’hui', async () => {

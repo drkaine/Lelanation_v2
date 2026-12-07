@@ -4,6 +4,9 @@ import {
   rebalanceWeights,
   selectedClusters,
   settingsBody,
+  DEFAULT_DUO,
+  duoValid,
+  toDuoSettings,
   weightsTotal,
 } from './pollerWeights'
 
@@ -70,5 +73,37 @@ describe('settingsBody', () => {
       tierWeights: { GOLD: 100 },
       tierWeightsByRegion: { europe: { GOLD: 100 }, asia: { IRON: 100 } },
     })
+  })
+})
+
+describe('réglages duo', () => {
+  const duo = { minGames: 5, minSharePct: 20, retentionDays: 60, maxGamesApart: 30 }
+  it('settingsBody garde les réglages duo (sinon enregistrer les poids les effacerait)', () => {
+    expect(settingsBody(['kr'], ['asia'], { GOLD: 100 }, 'all', {}, duo)).toEqual({
+      platforms: ['kr'],
+      tierWeights: { GOLD: 100 },
+      duo,
+    })
+  })
+  it('toDuoSettings : valeurs du serveur, défaut champ par champ', () => {
+    expect(toDuoSettings(undefined)).toEqual(DEFAULT_DUO)
+    expect(DEFAULT_DUO).toEqual({
+      minGames: 3,
+      minSharePct: 10,
+      retentionDays: 90,
+      maxGamesApart: 0,
+    })
+    expect(toDuoSettings({ minGames: 5, maxGamesApart: 'x' })).toEqual({
+      ...DEFAULT_DUO,
+      minGames: 5,
+    })
+  })
+  it('duoValid : entiers dans les bornes du serveur', () => {
+    expect(duoValid(duo)).toBe(true)
+    expect(duoValid({ ...duo, minGames: 1 })).toBe(false)
+    expect(duoValid({ ...duo, minSharePct: 101 })).toBe(false)
+    expect(duoValid({ ...duo, retentionDays: 6 })).toBe(false)
+    expect(duoValid({ ...duo, maxGamesApart: 501 })).toBe(false)
+    expect(duoValid({ ...duo, minGames: 2.5 })).toBe(false)
   })
 })

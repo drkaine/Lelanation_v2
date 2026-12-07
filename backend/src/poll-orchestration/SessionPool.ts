@@ -380,7 +380,7 @@ export class SessionPool {
           playersCompleted: result.stats.playersCompleted,
           gatewayQueuePeak: peakGatewayQueue,
         });
-        orchestrationLogger.info(
+        orchestrationLogger.debug(
           {
             component: 'SessionPool',
             sessionId: result.sessionId,

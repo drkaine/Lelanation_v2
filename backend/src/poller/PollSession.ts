@@ -41,7 +41,7 @@ export class PollSession {
 
   async run(): Promise<SessionStats> {
     this.status = 'running';
-    pollerLogger.info(
+    pollerLogger.debug(
       {
         component: 'PollSession',
         sessionId: this.sessionId,
@@ -138,7 +138,7 @@ export class PollSession {
       playersFailed: this.stats.playersFailed,
     });
 
-    pollerLogger.info(
+    pollerLogger.debug(
       {
         component: 'PollSession',
         sessionId: this.sessionId,

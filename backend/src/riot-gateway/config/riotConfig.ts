@@ -54,7 +54,7 @@ export const riotConfig = {
   },
   /** Target share of the 120s app bucket (default 95 → ~94/99 tokens). */
   get personalTargetUtilizationPct(): number {
-    return envFloat('PERSONAL_TARGET_UTILIZATION_PCT', 95) / 100;
+    return envFloat('PERSONAL_TARGET_UTILIZATION_PCT', 98) / 100;
   },
   personalTargetTokens120s(limit120s: number): number {
     const explicit = envStr('PERSONAL_TARGET_TOKENS_120S');

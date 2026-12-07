@@ -1,7 +1,7 @@
 import { sql } from '../db/client.js';
 import { POLLER_PLATFORMS, toDbRegions } from '../poller/utils/pollerScope.js';
 import { sweepDay } from './leagueSweep.js';
-import { DUO_MIN_GAMES, DUO_MIN_SHARE, DUO_RETENTION_DAYS } from './duoRules.js';
+import { DEFAULT_DUO_SETTINGS, type DuoSettings } from './duoRules.js';
 
 export interface DuoRefreshResult {
   pairs: number;
@@ -13,13 +13,18 @@ export interface DuoRefreshResult {
  * Rafraîchissement incrémental des duos. Curseur = `matchs.created_at` (ingestion) dans
  * `duo_refresh_state` : un match ingéré en retard avec une vieille game_date est quand même vu.
  * Seuls les joueurs présents dans les matchs ingérés depuis le dernier passage sont recomptés,
- * sur la fenêtre de rétention (DUO_RETENTION_DAYS) : plus de self-join sur tout `participants`.
- * Une paire est un duo si elle a ≥ DUO_MIN_GAMES parties en équipe et ≥ DUO_MIN_SHARE des parties
+ * sur la fenêtre de rétention (`retentionDays`) : plus de self-join sur tout `participants`.
+ * Une paire est un duo si elle a ≥ `minGames` parties en équipe et ≥ `minSharePct` % des parties
  * de chacun. Ses parties sont copiées dans `player_duo_games` avec le rang à la date du match.
+ * Réglages issus de Gestion > Data ; la purge revoit tous les duos existants avec ces réglages.
  */
-export async function refreshPlayerDuos(): Promise<DuoRefreshResult> {
+export async function refreshPlayerDuos(duo: DuoSettings = DEFAULT_DUO_SETTINGS): Promise<DuoRefreshResult> {
   const regions = toDbRegions(POLLER_PLATFORMS);
   const today = sweepDay(new Date());
+  const minGames = duo.minGames;
+  const share = duo.minSharePct / 100;
+  const retention = duo.retentionDays;
+  const maxApart = duo.maxGamesApart;
   return sql.begin(async (tx) => {
     const [cursor] = await tx<{ since: Date | null; until: Date | null }[]>`
       SELECT (SELECT last_match_created_at FROM duo_refresh_state WHERE id = 1) AS since,
@@ -29,9 +34,26 @@ export async function refreshPlayerDuos(): Promise<DuoRefreshResult> {
     const until = cursor?.until ?? null;
 
     const purge = async (): Promise<number> => {
+      // Parties sans le partenaire : jouées après le dernier jour ensemble (approximation au jour),
+      // comptage borné à maxApart + 1 par joueur.
       const deleted = await tx<{ puuid_a: string }[]>`
-        DELETE FROM player_duos
-        WHERE COALESCE(last_game_at, updated_at::date) < ${today}::date - ${DUO_RETENTION_DAYS}::int
+        DELETE FROM player_duos d
+        WHERE COALESCE(d.last_game_at, d.updated_at::date) < ${today}::date - ${retention}::int
+           OR COALESCE(d.games_together, 0) < ${minGames}::int
+           OR COALESCE(d.games_together, 0) < ${share}::float8 * d.games_a
+           OR COALESCE(d.games_together, 0) < ${share}::float8 * d.games_b
+           OR (${maxApart}::int > 0 AND d.last_game_at IS NOT NULL AND (
+             (SELECT COUNT(*) FROM (
+               SELECT 1 FROM participants pa JOIN matchs m ON m.riot_match_id = pa.riot_match_id
+               WHERE pa.puuid = d.puuid_a AND m.game_date > d.last_game_at AND m.early_surrender IS NOT TRUE
+               LIMIT ${maxApart + 1}::int
+             ) xa) > ${maxApart}::int
+             OR (SELECT COUNT(*) FROM (
+               SELECT 1 FROM participants pb JOIN matchs m ON m.riot_match_id = pb.riot_match_id
+               WHERE pb.puuid = d.puuid_b AND m.game_date > d.last_game_at AND m.early_surrender IS NOT TRUE
+               LIMIT ${maxApart + 1}::int
+             ) xb) > ${maxApart}::int
+           ))
         RETURNING puuid_a
       `;
       return deleted.length;
@@ -59,7 +81,7 @@ export async function refreshPlayerDuos(): Promise<DuoRefreshResult> {
         JOIN matchs m ON m.riot_match_id = pa.riot_match_id
         WHERE m.region = ANY(${regions}::lol_region[])
           AND m.early_surrender IS NOT TRUE
-          AND m.game_date >= ${today}::date - ${DUO_RETENTION_DAYS}::int
+          AND m.game_date >= ${today}::date - ${retention}::int
       ),
       player_games AS (
         SELECT puuid, COUNT(*)::int AS n FROM team GROUP BY puuid
@@ -69,14 +91,14 @@ export async function refreshPlayerDuos(): Promise<DuoRefreshResult> {
         FROM team x
         JOIN team y ON y.riot_match_id = x.riot_match_id AND y.team_id = x.team_id AND x.puuid < y.puuid
         GROUP BY x.puuid, y.puuid
-        HAVING COUNT(*) >= ${DUO_MIN_GAMES}
+        HAVING COUNT(*) >= ${minGames}
       )
       INSERT INTO player_duos (puuid_a, puuid_b, region, games_a, games_b, updated_at)
       SELECT p.a, p.b, p.region::lol_region, ga.n, gb.n, NOW()
       FROM pairs p
       JOIN player_games ga ON ga.puuid = p.a
       JOIN player_games gb ON gb.puuid = p.b
-      WHERE p.n >= ${DUO_MIN_SHARE}::float8 * ga.n AND p.n >= ${DUO_MIN_SHARE}::float8 * gb.n
+      WHERE p.n >= ${share}::float8 * ga.n AND p.n >= ${share}::float8 * gb.n
       ON CONFLICT (puuid_a, puuid_b) DO UPDATE
         SET games_a = EXCLUDED.games_a, games_b = EXCLUDED.games_b, updated_at = NOW()
       RETURNING puuid_a, puuid_b

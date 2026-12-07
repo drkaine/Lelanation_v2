@@ -74,7 +74,7 @@ export class ParticipantDiscovery {
     `;
 
     if (inserted.length > 0) {
-      orchestrationLogger.info(
+      orchestrationLogger.debug(
         { component: 'ParticipantDiscovery', count: inserted.length },
         'new players discovered',
       );

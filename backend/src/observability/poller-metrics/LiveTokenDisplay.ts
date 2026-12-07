@@ -1,6 +1,8 @@
 import type { Queue } from 'bullmq';
 import type { RiotGateway } from '../../riot-gateway/gateway/RiotGateway.js';
 import type { MetricsStore } from './MetricsStore.js';
+import { busiestAppBucket } from '../../riot-gateway/gateway/busiestAppBucket.js';
+import { IntervalGate } from '../../logging/logGates.js';
 import { pollerMetricsLogger } from './logger.js';
 import { getLatestResolvedSince } from '../../poll-orchestration/sinceContext.js';
 import { getSessionPoolStatus } from '../../poll-orchestration/sessionPoolStatus.js';
@@ -15,6 +17,8 @@ export function tokenBar(pct: number): string {
 
 export class LiveTokenDisplay {
   private timer: NodeJS.Timeout | null = null;
+  /** Snapshot poussé à chaque tick (admin) ; ligne de log info 1×/min seulement. */
+  private readonly logGate = new IntervalGate(60_000);
 
   constructor(
     private readonly gateway: RiotGateway,
@@ -43,8 +47,8 @@ export class LiveTokenDisplay {
     const waiting = counts.waiting ?? 0;
     const active = counts.active ?? 0;
 
-    const app120 = status.buckets.find((b) => b.bucketId.startsWith('app:') && b.windowMs === 120_000);
-    const app1s = status.buckets.find((b) => b.bucketId.startsWith('app:') && b.windowMs === 1_000);
+    const app120 = busiestAppBucket(status.buckets, 120_000, (b) => b.pctUsed);
+    const app1s = busiestAppBucket(status.buckets, 1_000, (b) => b.pctUsed);
 
     const used_120s = app120?.used ?? 0;
     const limit_120s = app120?.limit ?? 0;
@@ -70,6 +74,7 @@ export class LiveTokenDisplay {
     };
     this.store.pushTokenSnapshot(snapshot);
 
+    if (!this.logGate.allow('live-tokens')) return;
     const pool = getSessionPoolStatus();
 
     pollerMetricsLogger.info({

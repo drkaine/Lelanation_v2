@@ -10,6 +10,7 @@ import {
 const region = (r: string, surrenderRate: number) => ({
   region: r,
   matches: 200,
+  duos: 12,
   surrenderRate,
   earlySurrenderRate: 1,
   afkRate: 1,
@@ -23,6 +24,12 @@ describe('regionCompare', () => {
     expect(parseRegionCompare(ok).regions).toHaveLength(1)
     expect(parseRegionCompare(null)).toEqual(emptyRegionCompare())
     expect(parseRegionCompare({ regions: 'x' })).toEqual(emptyRegionCompare())
+  })
+
+  it('parse : duos absent (ancienne API) → 0, présent gardé', () => {
+    const { duos: _omit, ...old } = region('EUW1', 20)
+    const parsed = parseRegionCompare({ ...emptyRegionCompare(), regions: [old, region('KR', 30)] })
+    expect(parsed.regions.map(r => r.duos)).toEqual([0, 12])
   })
 
   it('extrêmes : région la plus haute et la plus basse sur une métrique', () => {

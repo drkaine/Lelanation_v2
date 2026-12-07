@@ -199,6 +199,18 @@ describe('getTeamMiscStats', () => {
     expect(queryMock.mock.calls.length).toBeGreaterThan(calls);
   });
 
+  it('AFK lente (> 2 min) : duos rendus sans l’attendre, AFK calculée une seule fois en fond', async () => {
+    queryMock
+      .mockImplementationOnce(() => new Promise(() => {}))
+      .mockResolvedValueOnce([{ ...zero, role_a: 'TOP', role_b: 'JUNGLE', tier: 'GOLD', team_id: 100, games: 2n, wins: 1n }])
+      .mockResolvedValue([]);
+    const data = await getTeamMiscStats('14.2');
+    expect(data?.afk).toEqual([]);
+    expect(data?.duos).toHaveLength(1);
+    await getTeamMiscStats('14.2');
+    expect(queryMock).toHaveBeenCalledTimes(4);
+  });
+
   it('deux appels simultanés : une seule requête (calcul ~10 s)', async () => {
     queryMock.mockResolvedValue([]);
     await Promise.all([getTeamMiscStats('15.1'), getTeamMiscStats('15.1')]);

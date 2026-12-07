@@ -125,12 +125,15 @@ export function teamSide(teamId: number | null): TeamSide | null {
 }
 
 const ROLE_ORDER = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'];
-/** Calcul ~10 s sur 15 jours : cache 1 h, un seul calcul en vol par clé. */
+/** Duos ~8 s sur 15 jours : cache 1 h, un seul calcul en vol par clé. */
 const CACHE_TTL_MS = 60 * 60 * 1000;
 /** Champions gardés par paire de rôles, rôle et rang (picks) ou paire et rang (bans). */
 const TOP_PER_GROUP = 10;
-const cache = new RegionScopedMap<{ data: TeamMiscStats; expiresAt: number }>();
-const inflight = new Map<string, Promise<TeamMiscStats>>();
+const cache = new RegionScopedMap<{ data: Omit<TeamMiscStats, 'afk'>; expiresAt: number }>();
+const inflight = new Map<string, Promise<Omit<TeamMiscStats, 'afk'>>>();
+/** AFK (> 2 min : jointure rang à la date du match) : jamais attendue, calculée en fond, rendue dès prête. */
+const afkCache = new Map<string, { rows: TeamMiscAfkRow[]; expiresAt: number }>();
+const afkInflight = new Set<string>();
 
 /** Patchs demandés (16.1 couvre aussi 16.1.x) ; aucun = pas de filtre. */
 export function teamMiscPatchSql(column: string, versions: readonly string[]): string | null {
@@ -252,25 +255,45 @@ export async function getTeamMiscStats(version?: string | string[] | null): Prom
   if (!isDatabaseConfigured()) return null;
   const versions = toQueryStringArrayParam(version);
   const cacheKey = versions.join(',');
+  const flightKey = regionCacheKey() + cacheKey;
+  const afk = afkInBackground(versions, flightKey);
   const now = Date.now();
   const cached = cache.get(cacheKey);
-  if (cached && cached.expiresAt > now) return cached.data;
-  const flightKey = regionCacheKey() + cacheKey;
+  if (cached && cached.expiresAt > now) return { ...cached.data, afk: afk() };
   const running = inflight.get(flightKey);
-  if (running) return running;
-  const job = computeTeamMiscStats(versions).then((data) => {
+  if (running) return { ...(await running), afk: afk() };
+  const job = computeDuoStats(versions).then((data) => {
     cache.set(cacheKey, { data, expiresAt: Date.now() + CACHE_TTL_MS });
     return data;
   });
   inflight.set(flightKey, job);
   try {
-    return await job;
+    return { ...(await job), afk: afk() };
   } finally {
     inflight.delete(flightKey);
   }
 }
 
-async function computeTeamMiscStats(versions: readonly string[]): Promise<TeamMiscStats> {
+/** Lance le calcul AFK si absent ou périmé (un seul à la fois) ; rend une lecture du dernier résultat. */
+function afkInBackground(versions: readonly string[], key: string): () => TeamMiscAfkRow[] {
+  const read = () => afkCache.get(key)?.rows ?? [];
+  const cached = afkCache.get(key);
+  if ((cached && cached.expiresAt > Date.now()) || afkInflight.has(key)) return read;
+  afkInflight.add(key);
+  computeAfkRows(versions)
+    .then((rows) => {
+      afkCache.set(key, { rows, expiresAt: Date.now() + CACHE_TTL_MS });
+    })
+    .catch((err: unknown) => {
+      console.error('[StatsTeamMisc] AFK computation failed', err);
+    })
+    .finally(() => {
+      afkInflight.delete(key);
+    });
+  return read;
+}
+
+async function computeAfkRows(versions: readonly string[]): Promise<TeamMiscAfkRow[]> {
   const afkWhere = where([
     "p.team_position IN ('TOP','JUNGLE','MIDDLE','BOTTOM','UTILITY')",
     teamMiscPatchSql('m.patch', versions),
@@ -289,7 +312,15 @@ async function computeTeamMiscStats(versions: readonly string[]): Promise<TeamMi
     WHERE ${afkWhere}
     GROUP BY 1, 2, 3
   `);
+  return afkRows.flatMap((r) => {
+    const side = teamSide(r.team_id);
+    return r.role && r.tier && side
+      ? [{ role: r.role, tier: r.tier, side, games: Number(r.games), afk: Number(r.afk) }]
+      : [];
+  });
+}
 
+async function computeDuoStats(versions: readonly string[]): Promise<Omit<TeamMiscStats, 'afk'>> {
   const duoWhere = where([teamMiscPatchSql('d.patch', versions), ...regionSqlConditions('d')]);
   /** Côté et équipe du duo : participant A dans les matchs encore gardés. */
   const duoFrom = `
@@ -353,12 +384,6 @@ async function computeTeamMiscStats(versions: readonly string[]): Promise<TeamMi
   `);
 
   return {
-    afk: afkRows.flatMap((r) => {
-      const side = teamSide(r.team_id);
-      return r.role && r.tier && side
-        ? [{ role: r.role, tier: r.tier, side, games: Number(r.games), afk: Number(r.afk) }]
-        : [];
-    }),
     duos: mergeDuoRows(duoRows),
     duoPicks: mergeDuoPicks(pickRows),
     duoBans: mergeDuoBans(banRows),

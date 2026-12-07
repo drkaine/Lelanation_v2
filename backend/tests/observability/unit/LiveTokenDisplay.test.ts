@@ -14,8 +14,8 @@ describe('LiveTokenDisplay', () => {
     const gateway = {
       getStatus: () => ({
         buckets: [
-          { bucketId: 'app:global', windowMs: 120_000, used: 10, limit: 99, remaining: 89 },
-          { bucketId: 'app:global', windowMs: 1_000, used: 2, limit: 19, remaining: 17 },
+          { bucketId: 'app:global:120000', windowMs: 120_000, used: 10, limit: 99, remaining: 89, pctUsed: 10 },
+          { bucketId: 'app:global:1000', windowMs: 1_000, used: 2, limit: 19, remaining: 17, pctUsed: 10 },
         ],
         inFlight: { global: 3 },
         metrics: { rps: { current: 1, avg60s: 0.5 }, latency: { p50: 10, p95: 20 } },

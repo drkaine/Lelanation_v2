@@ -30,10 +30,16 @@ export interface RegionBanRow {
   champion: Count;
   bans: Count;
 }
+export interface RegionDuoRow {
+  region: string;
+  duos: Count;
+}
 
 export interface RegionSummary {
   region: string;
   matches: number;
+  /** Paires de duo distinctes vues sur la période. */
+  duos: number;
   surrenderRate: number;
   earlySurrenderRate: number;
   afkRate: number;
@@ -100,14 +106,17 @@ export function buildRegionCompare(
   summaryRows: readonly RegionSummaryRow[],
   championRows: readonly RegionChampionRow[],
   banRows: readonly RegionBanRow[],
+  duoRows: readonly RegionDuoRow[] = [],
 ): RegionCompare {
   const { compareTopLimit: topLimit, regionWinrateMinGames: minWinrateGames } = getStatsLimits();
+  const duosOf = new Map(duoRows.map((r) => [r.region, num(r.duos)]));
   const regions = summaryRows
     .map((r) => {
       const matches = num(r.matches);
       return {
         region: r.region,
         matches,
+        duos: duosOf.get(r.region) ?? 0,
         surrenderRate: pct(num(r.surrender), matches),
         earlySurrenderRate: pct(num(r.early_surrender), matches),
         afkRate: pct(num(r.afk), num(r.participants)),
@@ -189,7 +198,8 @@ export function resetRegionCompareCache(): void {
 async function compute(versions: readonly string[]): Promise<RegionCompare> {
   const patch = teamMiscPatchSql('m.patch', versions);
   const where = patch ? `WHERE ${patch}` : '';
-  const [summary, champions, banned] = await Promise.all([
+  const duoPatch = teamMiscPatchSql('d.patch', versions);
+  const [summary, champions, banned, duos] = await Promise.all([
     queryRawUnsafe<RegionSummaryRow[]>(`
       SELECT m.region::text AS region, COUNT(*) AS matches,
         COUNT(*) FILTER (WHERE m.surrender) AS surrender,
@@ -217,8 +227,13 @@ async function compute(versions: readonly string[]): Promise<RegionCompare> {
       FROM participants pa JOIN matchs m ON m.riot_match_id = pa.riot_match_id
       ${where ? `${where} AND` : 'WHERE'} pa.id_champion_ban > 0
       GROUP BY m.region, pa.id_champion_ban`),
+    queryRawUnsafe<RegionDuoRow[]>(`
+      SELECT d.region::text AS region, COUNT(DISTINCT (d.puuid_a, d.puuid_b)) AS duos
+      FROM player_duo_games d
+      ${duoPatch ? `WHERE ${duoPatch}` : ''}
+      GROUP BY d.region`),
   ]);
-  return buildRegionCompare(summary, champions, banned);
+  return buildRegionCompare(summary, champions, banned, duos);
 }
 
 export async function getRegionCompare(version?: string | string[] | null): Promise<RegionCompare | null> {

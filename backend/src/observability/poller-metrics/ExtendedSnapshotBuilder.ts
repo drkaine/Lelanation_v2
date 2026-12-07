@@ -18,6 +18,7 @@ import type {
   WindowLabel,
 } from './types.js';
 import { WINDOW_MS } from './types.js';
+import { StaleWhileRevalidate } from './staleWhileRevalidate.js';
 
 function scaleToPerHour(value: number, window: WindowLabel): number {
   const windowHours = WINDOW_MS[window] / (60 * 60 * 1000);
@@ -41,7 +42,6 @@ type PlayerPoolDbRow = {
  * donc un TTL de quelques minutes évite de relancer le scan complet à chaque
  * snapshot (fenêtres 10m + 1h) sans impact perceptible sur la fraîcheur.
  */
-let playerPoolDbCache: { at: number; row: PlayerPoolDbRow | undefined } | null = null;
 
 function playerPoolCacheTtlMs(): number {
   const raw = process.env.OBS_PLAYER_POOL_CACHE_MS?.trim();
@@ -49,8 +49,11 @@ function playerPoolCacheTtlMs(): number {
     const n = Number(raw);
     if (Number.isFinite(n) && n >= 0) return Math.trunc(n);
   }
-  return 5 * 60_000;
+  return 15 * 60_000;
 }
+
+/** Scan complet ~3 s (p95) : rendu depuis le cache, rechargé en fond hors du chemin du snapshot. */
+const playerPoolDbCache = new StaleWhileRevalidate(loadPlayerPoolDbRow, playerPoolCacheTtlMs);
 
 export class ExtendedSnapshotBuilder {
   constructor(
@@ -254,31 +257,8 @@ export class ExtendedSnapshotBuilder {
     };
   }
 
-  private async fetchPlayerPoolDbRow(): Promise<PlayerPoolDbRow | undefined> {
-    const ttl = playerPoolCacheTtlMs();
-    const now = Date.now();
-    if (playerPoolDbCache && now - playerPoolDbCache.at < ttl) {
-      return playerPoolDbCache.row;
-    }
-
-    const rows = await timedDbOp('obs_player_pool_stats', () =>
-      sql<PlayerPoolDbRow[]>`
-        SELECT
-          COUNT(*)::int AS total,
-          COUNT(*) FILTER (WHERE last_seen IS NULL)::int AS never_seen,
-          AVG(EXTRACT(EPOCH FROM (NOW() - last_seen)) / 3600)
-            FILTER (WHERE last_seen IS NOT NULL) AS avg_age_hours,
-          MAX(EXTRACT(EPOCH FROM (NOW() - last_seen)) / 3600)
-            FILTER (WHERE last_seen IS NOT NULL) AS oldest_age_hours
-        FROM players
-        WHERE region IS NOT NULL
-          AND LENGTH(TRIM(puuid)) > 0
-      `,
-    );
-
-    const row = rows[0];
-    playerPoolDbCache = { at: now, row };
-    return row;
+  private fetchPlayerPoolDbRow(): Promise<PlayerPoolDbRow | undefined> {
+    return playerPoolDbCache.get();
   }
 
   private async buildByPatch(): Promise<Record<string, PatchObservability>> {
@@ -332,4 +312,23 @@ export class ExtendedSnapshotBuilder {
 
     return byPatch;
   }
+}
+
+async function loadPlayerPoolDbRow(): Promise<PlayerPoolDbRow | undefined> {
+  const rows = await timedDbOp('obs_player_pool_stats', () =>
+    sql<PlayerPoolDbRow[]>`
+      SELECT
+        COUNT(*)::int AS total,
+        COUNT(*) FILTER (WHERE last_seen IS NULL)::int AS never_seen,
+        AVG(EXTRACT(EPOCH FROM (NOW() - last_seen)) / 3600)
+          FILTER (WHERE last_seen IS NOT NULL) AS avg_age_hours,
+        MAX(EXTRACT(EPOCH FROM (NOW() - last_seen)) / 3600)
+          FILTER (WHERE last_seen IS NOT NULL) AS oldest_age_hours
+      FROM players
+      WHERE region IS NOT NULL
+        AND LENGTH(TRIM(puuid)) > 0
+    `,
+  );
+
+  return rows[0];
 }

@@ -175,4 +175,19 @@ describe('itemsAcrossSlots : cartes tous slots confondus', () => {
       itemsAcrossSlots([{ items: [{ itemId: 1, games: 2, wins: 1, winrate: 50 }] }], 0)[0]!.pickrate
     ).toBe(0)
   })
+  it('sans bottes (slot 0) ni starters', () => {
+    const cols = [
+      {
+        slot: 1,
+        items: [
+          { itemId: 3068, games: 30, wins: 15, winrate: 50 },
+          { itemId: 1054, games: 5, wins: 2, winrate: 40 },
+        ],
+      },
+      { slot: 0, items: [{ itemId: 3047, games: 20, wins: 12, winrate: 60 }] },
+    ]
+    expect(itemsAcrossSlots(cols, 100, { excludeIds: new Set([1054]) }).map(i => i.itemId)).toEqual(
+      [3068]
+    )
+  })
 })
