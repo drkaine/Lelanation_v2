@@ -58,7 +58,6 @@ const localePath = useLocalePath()
   background: var(--color-blue-600);
 }
 .statistics .stats-head-inner {
-  max-width: 1280px;
   margin: 0 auto;
   padding: 8px 32px 0;
   display: flex;
@@ -73,8 +72,17 @@ const localePath = useLocalePath()
   gap: 4px;
   max-width: 100%;
   overflow-x: auto;
+  overflow-y: hidden;
   scrollbar-width: thin;
-  scrollbar-color: var(--color-gold-500) transparent;
+  scrollbar-color: var(--color-gold-100) transparent;
+}
+.statistics .stats-nav::-webkit-scrollbar {
+  display: block;
+  height: 6px;
+}
+.statistics .stats-nav::-webkit-scrollbar-thumb {
+  background: var(--color-gold-100);
+  border-radius: 3px;
 }
 .statistics .stats-nav-link {
   padding: 12px 16px;

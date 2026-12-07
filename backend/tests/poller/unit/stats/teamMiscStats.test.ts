@@ -161,6 +161,7 @@ describe('getTeamMiscStats', () => {
       duos: [{ roleA: 'TOP', roleB: 'JUNGLE', tier: 'GOLD', side: 'RED', games: 5, wins: 3, ...duoTail }],
       duoPicks: [{ roleA: 'TOP', roleB: 'JUNGLE', tier: 'GOLD', role: 'TOP', championId: 86, games: 5, wins: 3 }],
       duoBans: [{ roleA: 'TOP', roleB: 'JUNGLE', tier: 'GOLD', championId: 157, bans: 4 }],
+      afkPending: false,
     });
     const [afkSql] = queryMock.mock.calls[0];
     expect(afkSql).toContain('was_afk');
@@ -207,6 +208,7 @@ describe('getTeamMiscStats', () => {
     const data = await getTeamMiscStats('14.2');
     expect(data?.afk).toEqual([]);
     expect(data?.duos).toHaveLength(1);
+    expect(data?.afkPending).toBe(true);
     await getTeamMiscStats('14.2');
     expect(queryMock).toHaveBeenCalledTimes(4);
   });

@@ -9,6 +9,7 @@ export type StatisticsCohortTab =
   | 'objectives'
   | 'surrender'
   | 'teamMisc'
+  | 'afk'
   | 'regions'
   | 'otpCompare'
   | 'bans'
@@ -61,6 +62,7 @@ export function statisticsTabFilterFlags(tab: StatisticsCohortTab): StatisticsTa
       t !== 'objectives' &&
       t !== 'surrender' &&
       t !== 'teamMisc' &&
+      t !== 'afk' &&
       t !== 'regions' &&
       t !== 'otpCompare' &&
       t !== 'infos' &&
@@ -71,6 +73,7 @@ export function statisticsTabFilterFlags(tab: StatisticsCohortTab): StatisticsTa
       t !== 'objectives' &&
       t !== 'surrender' &&
       t !== 'teamMisc' &&
+      t !== 'afk' &&
       t !== 'regions' &&
       t !== 'otpCompare' &&
       t !== 'infos' &&
@@ -82,6 +85,7 @@ export function statisticsTabFilterFlags(tab: StatisticsCohortTab): StatisticsTa
       t !== 'objectives' &&
       t !== 'surrender' &&
       t !== 'teamMisc' &&
+      t !== 'afk' &&
       t !== 'regions' &&
       t !== 'otpCompare' &&
       t !== 'infos',

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   afkByRole,
+  afkViewState,
   duoBansByPair,
   duoPicksByPair,
   duosByRolePair,
@@ -281,5 +282,15 @@ describe('tri des tableaux Duos & AFK', () => {
     expect(ids('red', 'desc')).toEqual(['TOP', 'MIDDLE'])
     expect(ids('pair', 'asc')).toEqual(['TOP', 'MIDDLE'])
     expect(duoLines.map(l => l.roleA)).toEqual(['TOP', 'MIDDLE'])
+  })
+})
+
+describe('afkViewState', () => {
+  it('calcul en fond sans résultat : pending ; aucune ligne : empty ; sinon ready', () => {
+    expect([
+      afkViewState({ afk: [], duos: [], afkPending: true }, 0),
+      afkViewState({ afk: [], duos: [] }, 0),
+      afkViewState({ afk: [], duos: [], afkPending: false }, 2),
+    ]).toEqual(['pending', 'empty', 'ready'])
   })
 })

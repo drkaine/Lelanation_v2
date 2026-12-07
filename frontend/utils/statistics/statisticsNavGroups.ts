@@ -38,7 +38,7 @@ export const STATISTICS_NAV_GROUPS: readonly StatisticsNavGroup[] = [
   {
     id: 'teamObjectives',
     labelKey: 'statisticsPage.navTeamObjectives',
-    tabs: ['team', 'objectives', 'surrender', 'teamMisc'],
+    tabs: ['team', 'objectives', 'surrender', 'teamMisc', 'afk'],
   },
   { id: 'bans', labelKey: 'statisticsPage.navBans', tabs: ['bans'] },
   { id: 'regions', labelKey: 'statisticsPage.navRegions', tabs: ['regions'] },

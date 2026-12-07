@@ -432,6 +432,7 @@
                 displayedActiveTab !== 'objectives' &&
                 displayedActiveTab !== 'surrender' &&
                 displayedActiveTab !== 'teamMisc' &&
+                displayedActiveTab !== 'afk' &&
                 displayedActiveTab !== 'regions' &&
                 displayedActiveTab !== 'otpCompare' &&
                 displayedActiveTab !== 'patchNotes' &&
@@ -581,6 +582,7 @@
                 displayedActiveTab !== 'objectives' &&
                 displayedActiveTab !== 'surrender' &&
                 displayedActiveTab !== 'teamMisc' &&
+                displayedActiveTab !== 'afk' &&
                 displayedActiveTab !== 'regions' &&
                 displayedActiveTab !== 'otpCompare' &&
                 displayedActiveTab !== 'patchNotes' &&
@@ -753,6 +755,9 @@
               </div>
               <div v-else-if="displayedActiveTab === 'teamMisc'" class="space-y-6">
                 <StatisticsTeamMiscTab />
+              </div>
+              <div v-else-if="displayedActiveTab === 'afk'" class="space-y-6">
+                <StatisticsAfkTab />
               </div>
               <div v-else-if="displayedActiveTab === 'regions'" class="space-y-6">
                 <StatisticsRegionCompareTab />
@@ -999,6 +1004,9 @@ const StatisticsSurrenderTab = defineAsyncComponent(
 const StatisticsTeamMiscTab = defineAsyncComponent(
   () => import('~/components/statistics/tabs/StatisticsTeamMiscTab.vue')
 )
+const StatisticsAfkTab = defineAsyncComponent(
+  () => import('~/components/statistics/tabs/StatisticsAfkTab.vue')
+)
 const StatisticsRegionCompareTab = defineAsyncComponent(
   () => import('~/components/statistics/tabs/StatisticsRegionCompareTab.vue')
 )
@@ -1093,6 +1101,7 @@ const allTabs = computed(() => [
   },
   { id: 'surrender' as const, label: t('statisticsPage.tabSurrender'), widgetId: 'surrender' },
   { id: 'teamMisc' as const, label: t('statisticsPage.tabTeamMisc'), widgetId: 'teamMisc' },
+  { id: 'afk' as const, label: t('statisticsPage.tabAfk'), widgetId: 'afk' },
   { id: 'bans' as const, label: t('statisticsPage.tabBans'), widgetId: 'bans' },
   { id: 'regions' as const, label: t('statisticsPage.tabRegions'), widgetId: 'regions' },
   { id: 'otpCompare' as const, label: t('statisticsPage.tabOtpCompare'), widgetId: 'otpCompare' },
@@ -1825,7 +1834,7 @@ function onStatsFilterChange() {
     loadOverviewSides()
   }
   if (activeTab.value === 'surrender') loadSurrenderMatrix()
-  if (activeTab.value === 'teamMisc') loadTeamMisc()
+  if (activeTab.value === 'teamMisc' || activeTab.value === 'afk') loadTeamMisc()
   if (activeTab.value === 'regions') loadRegionCompare()
   if (activeTab.value === 'otpCompare') loadOtpCompare()
   // if (activeTab.value === 'trends') loadProgressionsFull()
@@ -3914,7 +3923,7 @@ async function loadStatisticsTabData(tab: typeof activeTab.value): Promise<void>
     loadOverviewDetailBaseline()
   }
   if (tab === 'surrender') loadSurrenderMatrix()
-  if (tab === 'teamMisc') loadTeamMisc()
+  if (tab === 'teamMisc' || tab === 'afk') loadTeamMisc()
   if (tab === 'regions') loadRegionCompare()
   if (tab === 'otpCompare') loadOtpCompare()
   if (tab === 'pings') pingsTab.loadPingsTable()
@@ -3961,7 +3970,7 @@ watch([statsVersionFilter, statsRoleFilter, statsOtpFilter], () => {
   if (activeTab.value === 'pings') pingsTab.loadPingsTable()
   if (activeTab.value === 'vision') visionTab.loadVisionTable()
   if (activeTab.value === 'surrender') loadSurrenderMatrix()
-  if (activeTab.value === 'teamMisc') loadTeamMisc()
+  if (activeTab.value === 'teamMisc' || activeTab.value === 'afk') loadTeamMisc()
   if (activeTab.value === 'regions') loadRegionCompare()
   if (activeTab.value === 'otpCompare') loadOtpCompare()
   if (activeTab.value === 'runes' || activeTab.value === 'items' || activeTab.value === 'spells') {
@@ -4007,7 +4016,7 @@ watch(progressionFromVersion, () => {
   if (activeTab.value === 'pings') pingsTab.loadPingsTable()
   if (activeTab.value === 'vision') visionTab.loadVisionTable()
   if (activeTab.value === 'surrender') loadSurrenderMatrix()
-  if (activeTab.value === 'teamMisc') loadTeamMisc()
+  if (activeTab.value === 'teamMisc' || activeTab.value === 'afk') loadTeamMisc()
   if (activeTab.value === 'regions') loadRegionCompare()
   if (activeTab.value === 'otpCompare') loadOtpCompare()
   if (activeTab.value === 'runes' || activeTab.value === 'items' || activeTab.value === 'spells') {

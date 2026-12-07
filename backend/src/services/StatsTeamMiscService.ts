@@ -67,6 +67,8 @@ export interface TeamMiscStats {
   duos: TeamMiscDuoRow[];
   duoPicks: TeamMiscDuoPickRow[];
   duoBans: TeamMiscDuoBanRow[];
+  /** AFK pas encore calculée (calcul en fond de quelques minutes après un redémarrage). */
+  afkPending: boolean;
 }
 
 type Count = bigint | number;
@@ -129,8 +131,8 @@ const ROLE_ORDER = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'];
 const CACHE_TTL_MS = 60 * 60 * 1000;
 /** Champions gardés par paire de rôles, rôle et rang (picks) ou paire et rang (bans). */
 const TOP_PER_GROUP = 10;
-const cache = new RegionScopedMap<{ data: Omit<TeamMiscStats, 'afk'>; expiresAt: number }>();
-const inflight = new Map<string, Promise<Omit<TeamMiscStats, 'afk'>>>();
+const cache = new RegionScopedMap<{ data: Omit<TeamMiscStats, 'afk' | 'afkPending'>; expiresAt: number }>();
+const inflight = new Map<string, Promise<Omit<TeamMiscStats, 'afk' | 'afkPending'>>>();
 /** AFK (> 2 min : jointure rang à la date du match) : jamais attendue, calculée en fond, rendue dès prête. */
 const afkCache = new Map<string, { rows: TeamMiscAfkRow[]; expiresAt: number }>();
 const afkInflight = new Set<string>();
@@ -259,24 +261,30 @@ export async function getTeamMiscStats(version?: string | string[] | null): Prom
   const afk = afkInBackground(versions, flightKey);
   const now = Date.now();
   const cached = cache.get(cacheKey);
-  if (cached && cached.expiresAt > now) return { ...cached.data, afk: afk() };
+  if (cached && cached.expiresAt > now) return { ...cached.data, ...afk() };
   const running = inflight.get(flightKey);
-  if (running) return { ...(await running), afk: afk() };
+  if (running) return { ...(await running), ...afk() };
   const job = computeDuoStats(versions).then((data) => {
     cache.set(cacheKey, { data, expiresAt: Date.now() + CACHE_TTL_MS });
     return data;
   });
   inflight.set(flightKey, job);
   try {
-    return { ...(await job), afk: afk() };
+    return { ...(await job), ...afk() };
   } finally {
     inflight.delete(flightKey);
   }
 }
 
 /** Lance le calcul AFK si absent ou périmé (un seul à la fois) ; rend une lecture du dernier résultat. */
-function afkInBackground(versions: readonly string[], key: string): () => TeamMiscAfkRow[] {
-  const read = () => afkCache.get(key)?.rows ?? [];
+function afkInBackground(
+  versions: readonly string[],
+  key: string,
+): () => Pick<TeamMiscStats, 'afk' | 'afkPending'> {
+  const read = () => {
+    const rows = afkCache.get(key)?.rows;
+    return { afk: rows ?? [], afkPending: !rows && afkInflight.has(key) };
+  };
   const cached = afkCache.get(key);
   if ((cached && cached.expiresAt > Date.now()) || afkInflight.has(key)) return read;
   afkInflight.add(key);
@@ -320,7 +328,7 @@ async function computeAfkRows(versions: readonly string[]): Promise<TeamMiscAfkR
   });
 }
 
-async function computeDuoStats(versions: readonly string[]): Promise<Omit<TeamMiscStats, 'afk'>> {
+async function computeDuoStats(versions: readonly string[]): Promise<Omit<TeamMiscStats, 'afk' | 'afkPending'>> {
   const duoWhere = where([teamMiscPatchSql('d.patch', versions), ...regionSqlConditions('d')]);
   /** Côté et équipe du duo : participant A dans les matchs encore gardés. */
   const duoFrom = `

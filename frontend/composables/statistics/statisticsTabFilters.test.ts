@@ -36,6 +36,10 @@ describe('statisticsTabFilterFlags', () => {
     })
   })
 
+  it('afk : mêmes filtres que les duos (rang seulement)', () => {
+    expect(statisticsTabFilterFlags('afk')).toEqual(statisticsTabFilterFlags('teamMisc'))
+  })
+
   it('bans: no otp', () => {
     expect(statisticsTabFilterFlags('bans').otp).toBe(false)
     expect(statisticsTabFilterFlags('bans').role).toBe(true)

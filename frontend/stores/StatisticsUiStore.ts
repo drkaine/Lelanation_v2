@@ -13,6 +13,7 @@ export type StatisticsMainTab =
   | 'objectives'
   | 'surrender'
   | 'teamMisc'
+  | 'afk'
   | 'regions'
   | 'otpCompare'
   | 'runes'

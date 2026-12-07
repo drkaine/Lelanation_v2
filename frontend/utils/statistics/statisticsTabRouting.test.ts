@@ -15,6 +15,10 @@ describe('statisticsTabRouting', () => {
     expect([isStatisticsMainTab('bans'), isStatisticsMainTab('nope')]).toEqual([true, false])
   })
 
+  it('onglet afk reconnu, séparé des duos', () => {
+    expect([isStatisticsMainTab('afk'), normalizeLegacyTab('afk')]).toEqual([true, 'afk'])
+  })
+
   it('query_first_reads_first_value', () => {
     expect([queryFirst(['a', 'b']), queryFirst(undefined)]).toEqual(['a', ''])
   })

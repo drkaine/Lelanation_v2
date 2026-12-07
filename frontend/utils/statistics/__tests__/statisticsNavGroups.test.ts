@@ -28,6 +28,7 @@ describe('statisticsNavGroups', () => {
   it('rattache chaque onglet à sa section', () => {
     expect(navGroupOfTab('surrender')).toBe('teamObjectives')
     expect(navGroupOfTab('teamMisc')).toBe('teamObjectives')
+    expect(navGroupOfTab('afk')).toBe('teamObjectives')
     expect(navGroupOfTab('regions')).toBe('regions')
     expect(navGroupOfTab('otpCompare')).toBe('otp')
     expect(navGroupOfTab('spells')).toBe('builds')

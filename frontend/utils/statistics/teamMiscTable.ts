@@ -50,6 +50,8 @@ export interface TeamMiscData {
   duos: TeamMiscDuoRow[]
   duoPicks?: TeamMiscDuoPickRow[]
   duoBans?: TeamMiscDuoBanRow[]
+  /** AFK en cours de calcul côté serveur (quelques minutes après un redémarrage). */
+  afkPending?: boolean
 }
 export interface DuoPickLine {
   championId: number
@@ -341,4 +343,12 @@ export function sortDuoLines(
   dir: SortDirection
 ): DuoPairLine[] {
   return key ? sortedBy(lines, DUO_VALUE[key], dir) : [...lines]
+}
+
+export type AfkViewState = 'pending' | 'empty' | 'ready'
+
+/** État d'affichage AFK : calcul serveur en cours, aucune ligne, ou tableau. */
+export function afkViewState(data: TeamMiscData, lines: number): AfkViewState {
+  if (lines > 0) return 'ready'
+  return data.afkPending ? 'pending' : 'empty'
 }

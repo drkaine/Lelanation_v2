@@ -60,6 +60,7 @@ export function normalizeLegacyTab(tab: string): StatisticsMainTab {
     tab === 'objectives' ||
     tab === 'surrender' ||
     tab === 'teamMisc' ||
+    tab === 'afk' ||
     tab === 'regions' ||
     tab === 'otpCompare' ||
     tab === 'bans' ||
