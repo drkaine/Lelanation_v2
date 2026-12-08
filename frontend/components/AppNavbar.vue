@@ -161,6 +161,15 @@
                 {{ t('nav.statisticsChampions') }}
               </NuxtLink>
               <NuxtLink
+                :to="statisticsInfographicsLink"
+                :title="t('nav.statisticsInfographics')"
+                class="builds-submenu-link"
+                :class="{ 'is-active': isStatisticsInfographicsActive }"
+                @click="closeStatisticsMenu"
+              >
+                {{ t('nav.statisticsInfographics') }}
+              </NuxtLink>
+              <NuxtLink
                 v-if="hasWatchedChampions"
                 :to="statisticsSurveillanceLink"
                 :title="t('nav.statisticsSurveillance')"
@@ -348,10 +357,14 @@ const isStatisticsSurveillanceActive = computed(
   () => route.path === localePath('/statistics/surveillance')
 )
 const isStatisticsChampionsActive = computed(() => route.path.includes('/statistics/champion'))
+const isStatisticsInfographicsActive = computed(
+  () => route.path === localePath('/statistics/infographics')
+)
 const isStatisticsGeneralActive = computed(() => {
   if (!route.path.includes('/statistics')) return false
   if (isStatisticsSurveillanceActive.value) return false
   if (isStatisticsChampionsActive.value) return false
+  if (isStatisticsInfographicsActive.value) return false
   return (
     route.path === localePath('/statistics') ||
     route.path.startsWith(`${localePath('/statistics')}/`)
@@ -406,6 +419,8 @@ const statisticsChampionsLink = computed(() =>
     query: pickStatisticsSharedQuery(['version', 'role', 'otp', 'rankTier']),
   })
 )
+
+const statisticsInfographicsLink = computed(() => localePath('/statistics/infographics'))
 
 const statisticsSurveillanceLink = computed(() =>
   localePath({

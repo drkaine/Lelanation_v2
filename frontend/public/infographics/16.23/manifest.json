@@ -1,0 +1,17 @@
+{
+  "patch": "16.23",
+  "generatedAt": "2026-12-07T14:53:24.150Z",
+  "regions": [
+    "ALL",
+    "EUW1",
+    "KR"
+  ],
+  "files": [
+    "16.23/fr-ALL.png",
+    "16.23/en-ALL.png",
+    "16.23/fr-EUW1.png",
+    "16.23/en-EUW1.png",
+    "16.23/fr-KR.png",
+    "16.23/en-KR.png"
+  ]
+}

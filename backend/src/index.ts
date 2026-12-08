@@ -30,6 +30,7 @@ import { setupPrivacyRetention } from './cron/privacyRetention.js'
 import { setupDuoRefresh } from './cron/duoRefresh.js'
 import { setupPollerSettingsSwitch } from './cron/pollerSettingsSwitch.js'
 import { setupOtpRecompute } from './cron/otpRecompute.js'
+import { setupPatchInfographic } from './cron/patchInfographic.js'
 import { httpMonitoringMiddleware } from './monitoring/monitoringRuntime.js'
 import { MetricsService } from './services/MetricsService.js'
 import { requestStop, isAnyScriptRunning } from './worker/scriptOrchestrator.js'
@@ -143,6 +144,7 @@ try {
   setupDuoRefresh()
   setupPollerSettingsSwitch()
   setupOtpRecompute()
+  setupPatchInfographic()
 } catch (error) {
   console.error('[Server] ❌ Failed to initialize cron jobs:', error)
   // Don't exit - server can still run without cron

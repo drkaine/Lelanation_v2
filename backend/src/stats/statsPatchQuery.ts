@@ -303,56 +303,27 @@ function sqlBansCoreFragment(patchKey: string | null): string {
   )`
 }
 
-function sqlBansBannerFragment(patchKey: string | null): string {
+/**
+ * Une ligne par rôle du banneur : chaque ban compté une seule fois (Σ rôles = Σ équipes).
+ * Le côté (équipe) n'est pas croisé avec le rôle : pour les bans par côté, lire
+ * `agg_champion_bans_by_banner_core` (`count_banner_team_100` / `count_banner_team_200`).
+ */
+export function sqlBansBannerFragment(patchKey: string | null): string {
   const pf = patchFilterClause('bb', patchKey)
+  const roles: Array<[string, string]> = [
+    ['count_banner_top', 'TOP'],
+    ['count_banner_jungle', 'JUNGLE'],
+    ['count_banner_mid', 'MIDDLE'],
+    ['count_banner_adc', 'BOTTOM'],
+    ['count_banner_support', 'SUPPORT'],
+  ]
+  const parts = roles.map(
+    ([col, role]) => `SELECT patch AS game_version, rank_tier, region, banned_champion_id,
+      NULL::smallint AS team_num, ${col} AS ban_count, '${role}'::text AS banner_role_norm
+    FROM champion_bans_by_banner bb WHERE ${pf} AND ${col} > 0`,
+  )
   return `(
-    SELECT patch AS game_version, rank_tier, region, banned_champion_id,
-      100::smallint AS team_num, count_banner_team_100 AS ban_count, 'TOP'::text AS banner_role_norm
-    FROM champion_bans_by_banner bb WHERE ${pf} AND count_banner_team_100 > 0
-    UNION ALL
-    SELECT patch, rank_tier, region, banned_champion_id,
-      200, count_banner_team_200, 'TOP'
-    FROM champion_bans_by_banner bb WHERE ${pf} AND count_banner_team_200 > 0
-    UNION ALL
-    SELECT patch, rank_tier, region, banned_champion_id,
-      100, count_banner_top, 'TOP'
-    FROM champion_bans_by_banner bb WHERE ${pf} AND count_banner_top > 0
-    UNION ALL
-    SELECT patch, rank_tier, region, banned_champion_id,
-      100, count_banner_jungle, 'JUNGLE'
-    FROM champion_bans_by_banner bb WHERE ${pf} AND count_banner_jungle > 0
-    UNION ALL
-    SELECT patch, rank_tier, region, banned_champion_id,
-      100, count_banner_mid, 'MIDDLE'
-    FROM champion_bans_by_banner bb WHERE ${pf} AND count_banner_mid > 0
-    UNION ALL
-    SELECT patch, rank_tier, region, banned_champion_id,
-      100, count_banner_adc, 'BOTTOM'
-    FROM champion_bans_by_banner bb WHERE ${pf} AND count_banner_adc > 0
-    UNION ALL
-    SELECT patch, rank_tier, region, banned_champion_id,
-      100, count_banner_support, 'SUPPORT'
-    FROM champion_bans_by_banner bb WHERE ${pf} AND count_banner_support > 0
-    UNION ALL
-    SELECT patch, rank_tier, region, banned_champion_id,
-      200, count_banner_top, 'TOP'
-    FROM champion_bans_by_banner bb WHERE ${pf} AND count_banner_top > 0
-    UNION ALL
-    SELECT patch, rank_tier, region, banned_champion_id,
-      200, count_banner_jungle, 'JUNGLE'
-    FROM champion_bans_by_banner bb WHERE ${pf} AND count_banner_jungle > 0
-    UNION ALL
-    SELECT patch, rank_tier, region, banned_champion_id,
-      200, count_banner_mid, 'MIDDLE'
-    FROM champion_bans_by_banner bb WHERE ${pf} AND count_banner_mid > 0
-    UNION ALL
-    SELECT patch, rank_tier, region, banned_champion_id,
-      200, count_banner_adc, 'BOTTOM'
-    FROM champion_bans_by_banner bb WHERE ${pf} AND count_banner_adc > 0
-    UNION ALL
-    SELECT patch, rank_tier, region, banned_champion_id,
-      200, count_banner_support, 'SUPPORT'
-    FROM champion_bans_by_banner bb WHERE ${pf} AND count_banner_support > 0
+    ${parts.join('\n    UNION ALL\n    ')}
   )`
 }
 

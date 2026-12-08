@@ -698,11 +698,10 @@ router.get('/overview-sides-progression', async (req: Request, res: Response) =>
 /** GET /api/stats/champions - lit précalculé si disponible (version implicite null), sinon calcul live. */
 router.get('/champions', async (req: Request, res: Response) => {
   res.set('Cache-Control', `public, max-age=${STATS_CACHE_MAX_AGE}`)
-  const rankTier = rankTierParam(req.query.rankTier)
-  const role = (req.query.role as string) || undefined
+  const { version, rankTier, role } = statsFilters(req.query)
   const otpMode = otpModeFromQuery(req.query.otp)
   const sqlStart = Date.now()
-  const data = await aggregator.load({ rankTier, role: role ?? null })
+  const data = await aggregator.load({ rankTier, role, version })
   ;(res as Response & { locals: { sqlMs?: number } }).locals.sqlMs = Date.now() - sqlStart
   if (!data) {
     return res.status(200).json({

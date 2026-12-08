@@ -37,7 +37,8 @@ export async function initRiotClientForPuuidMigration(): Promise<PuuidMigrationR
 }
 
 /**
- * Sync players whose `puuid_key_version` ≠ current key via Riot account-v1 when game_name/tag_name exist.
+ * Sync players whose `puuid_key_version` ≠ current key via Riot account-v1,
+ * Riot ID taken from the player's latest match (`participants`).
  */
 export async function runPuuidKeySyncPhase2(
   logger: ReturnType<typeof createRiotPollerLogger>,
@@ -76,13 +77,21 @@ export async function runPuuidKeySyncPhase2(
     const batch = await sql<
       Array<{ puuid: string; game_name: string | null; tag_name: string | null; region: string }>
     >`
-      SELECT puuid, game_name, tag_name, region
-      FROM players
-      WHERE puuid_key_version IS DISTINCT FROM ${clefType}
-        AND puuid_key_version IS DISTINCT FROM 'perdu'
-        AND game_name IS NOT NULL
-        AND tag_name IS NOT NULL
-      ORDER BY created_at DESC
+      SELECT pl.puuid, n.game_name, n.tag_name, pl.region
+      FROM players pl
+      CROSS JOIN LATERAL (
+        SELECT p.riot_id_game_name AS game_name, p.riot_id_tagline AS tag_name
+        FROM participants p
+        JOIN matchs m ON m.riot_match_id = p.riot_match_id
+        WHERE p.puuid = pl.puuid
+          AND p.riot_id_game_name <> ''
+          AND p.riot_id_tagline <> ''
+        ORDER BY m.game_date DESC
+        LIMIT 1
+      ) n
+      WHERE pl.puuid_key_version IS DISTINCT FROM ${clefType}
+        AND pl.puuid_key_version IS DISTINCT FROM 'perdu'
+      ORDER BY pl.created_at DESC
       LIMIT 100
     `
     if (batch.length === 0) break

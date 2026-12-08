@@ -33,7 +33,8 @@
     "team": "Gestion",
     "learn": "Apprendre",
     "learnChampion": "Champion",
-    "learnDraft": "Draft"
+    "learnDraft": "Draft",
+    "statisticsInfographics": "Infographies"
   },
   "mobileTabBar": {
     "ariaLabel": "Navigation principale",
@@ -4709,5 +4710,31 @@
         "patchRetentionDays": "0 = désactivé, max 90. Défaut : env."
       }
     }
+  },
+  "infographicsPage": {
+    "metaTitle": "Infographies de fin de patch | Lelanation",
+    "metaDescription": "Le bilan visuel de chaque patch League of Legends : champions forts, faibles, bans, côtés et durée des parties, par région.",
+    "title": "Infographies de patch",
+    "description": "Le bilan de chaque patch clos, en une image. Choisis le patch, la région et la langue.",
+    "patch": "Patch",
+    "lang": "Langue",
+    "langFr": "Français",
+    "langEn": "English",
+    "download": "Télécharger",
+    "share": "Partager",
+    "copied": "Lien copié",
+    "enlarge": "Agrandir",
+    "close": "Fermer",
+    "imageAlt": "Infographie du patch {patch} ({region})",
+    "loading": "Chargement…",
+    "empty": "Aucune infographie pour l’instant : elle sera générée à la fin du patch en cours.",
+    "generatedAt": "Générée le {date}",
+    "shareText": "Bilan du patch {patch} sur Lelanation",
+    "regions": {
+      "all": "Toutes",
+      "euw": "EUW",
+      "kr": "Corée"
+    },
+    "regionLabel": "Région"
   }
 }

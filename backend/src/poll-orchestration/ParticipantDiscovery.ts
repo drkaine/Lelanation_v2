@@ -13,8 +13,6 @@ function getPlayerKeyVersion(): string {
 export interface ParticipantInfo {
   puuid: string;
   region: string;
-  gameName?: string;
-  tagName?: string;
 }
 
 export class ParticipantDiscovery {
@@ -31,21 +29,9 @@ export class ParticipantDiscovery {
     for (const participant of match.info?.participants ?? []) {
       const puuid = String(participant.puuid ?? '').trim();
       if (!puuid) continue;
-      const gameName = String(
-        (participant as { riotIdGameName?: string; summonerName?: string }).riotIdGameName ??
-          (participant as { summonerName?: string }).summonerName ??
-          '',
-      ).trim();
-      const tagName = String(
-        (participant as { riotIdTagline?: string; tagLine?: string }).riotIdTagline ??
-          (participant as { tagLine?: string }).tagLine ??
-          '',
-      ).trim();
       result.push({
         puuid,
         region,
-        gameName: gameName || undefined,
-        tagName: tagName || undefined,
       });
     }
     return result;

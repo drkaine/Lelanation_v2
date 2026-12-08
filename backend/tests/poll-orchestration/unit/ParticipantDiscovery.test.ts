@@ -13,7 +13,7 @@ describe('ParticipantDiscovery', () => {
     vi.mocked(sql).mockReset();
   });
 
-  test('extractFromMatch returns 10 participants with euw1 region', () => {
+  test('extractFromMatch returns 10 participants with EUW1 region', () => {
     const discovery = new ParticipantDiscovery();
     const puuids = Array.from({ length: 10 }, (_, i) => `p-${i}`);
     const match = {
@@ -28,9 +28,7 @@ describe('ParticipantDiscovery', () => {
     };
     const result = discovery.extractFromMatch('EUW1_123', match);
     expect(result).toHaveLength(10);
-    expect(result.every((row) => row.region === 'euw1')).toBe(true);
-    expect(result[0]?.gameName).toBe('Name0');
-    expect(result[0]?.tagName).toBe('TAG');
+    expect(result.every((row) => row.region === 'EUW1')).toBe(true);
   });
 
   test('upsertParticipants empty returns 0 without DB call', async () => {

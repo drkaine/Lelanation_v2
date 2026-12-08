@@ -3743,27 +3743,25 @@ export async function getOverviewSidesStats(
       red: [...champRedAll].sort((a, b) => b.games - a.games).slice(0, 120),
     }
 
-    const banSidesFrom = await matchVersionedAggFrom('agg_champion_bans_by_banner', version, 'mv')
-    const banRows = await queryRawUnsafe<Array<{ team_id: number; champion_id: number; cnt: bigint }>>(`
+    // Côté du banneur : colonnes d'équipe de la table core (non croisées avec le rôle).
+    const banSidesFrom = await matchVersionedAggFrom('agg_champion_bans_by_banner_core', version, 'mv')
+    const banRows = await queryRawUnsafe<Array<{ champion_id: number; blue: bigint; red: bigint }>>(`
       SELECT
-        mv.team_num AS team_id,
         mv.banned_champion_id AS champion_id,
-        SUM(mv.ban_count)::bigint AS cnt
+        COALESCE(SUM(mv.count_banner_team_100), 0)::bigint AS blue,
+        COALESCE(SUM(mv.count_banner_team_200), 0)::bigint AS red
       FROM ${banSidesFrom}
       WHERE ${buildRawMatchCond(version, rankTier).replace(/\bm\./g, 'mv.')}
-      ${roleFilters.banner ? `AND upper(mv.banner_role_norm::text) = '${statsRoleSqlLiteral(roleFilters.banner)}'` : ''}
-      GROUP BY mv.team_num, mv.banned_champion_id
+      GROUP BY mv.banned_champion_id
     `)
-    const bansBlue = banRows
-      .filter((r) => Number(r.team_id) === 100)
-      .map((r) => ({ championId: Number(r.champion_id), count: Number(r.cnt ?? 0) }))
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 120)
-    const bansRed = banRows
-      .filter((r) => Number(r.team_id) === 200)
-      .map((r) => ({ championId: Number(r.champion_id), count: Number(r.cnt ?? 0) }))
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 120)
+    const sideTop = (pick: (r: (typeof banRows)[number]) => bigint) =>
+      banRows
+        .map((r) => ({ championId: Number(r.champion_id), count: Number(pick(r) ?? 0) }))
+        .filter((r) => r.count > 0)
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 120)
+    const bansBlue = sideTop((r) => r.blue)
+    const bansRed = sideTop((r) => r.red)
     const bansBySide = { blue: bansBlue, red: bansRed }
 
     const surrenderBySide = await loadSurrenderBySideCounts(version, rankTier, blueSide.matches, redSide.matches)
