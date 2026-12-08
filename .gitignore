@@ -94,3 +94,6 @@ id_rsa
 id_ed25519
 credentials.json
 service-account*.json
+
+# Infographies de patch générées par le cron (backend/src/infographic)
+frontend/public/infographics/

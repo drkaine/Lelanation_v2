@@ -1,6 +1,6 @@
 /**
  * Infographies de fin de patch (générées par le backend dans `public/infographics`).
- * `index.json` → patches disponibles ; sélection patch / région / langue depuis l'URL.
+ * `index.json` → patches disponibles ; sélection patch / région depuis l'URL, langue = celle du site.
  */
 import { sanitizeFilenameSegment } from './chartShareImage'
 
@@ -54,7 +54,7 @@ export function parseInfographicIndex(raw: unknown): InfographicPatch[] {
 
 export function resolveInfographicSelection(
   index: InfographicPatch[],
-  query: { patch?: unknown; region?: unknown; lang?: unknown },
+  query: { patch?: unknown; region?: unknown },
   locale: string
 ): InfographicSelection | null {
   const entry = index.find(p => p.patch === query.patch) ?? index[0]
@@ -65,10 +65,10 @@ export function resolveInfographicSelection(
       : entry.regions.includes('ALL')
         ? 'ALL'
         : entry.regions[0]!
-  const wanted = [query.lang, locale].find(
-    (l): l is InfographicLang => typeof l === 'string' && entry.langs.includes(l as InfographicLang)
-  )
-  return { patch: entry.patch, region, lang: wanted ?? entry.langs[0]! }
+  const lang = entry.langs.includes(locale as InfographicLang)
+    ? (locale as InfographicLang)
+    : entry.langs[0]!
+  return { patch: entry.patch, region, lang }
 }
 
 export function infographicUrl(sel: InfographicSelection): string {

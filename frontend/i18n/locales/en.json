@@ -4714,27 +4714,23 @@
   "infographicsPage": {
     "metaTitle": "End-of-patch infographics | Lelanation",
     "metaDescription": "A visual recap of each League of Legends patch: strongest and weakest champions, bans, sides and game length, per region.",
-    "title": "Patch infographics",
-    "description": "Each closed patch, in one image. Pick the patch, region and language.",
     "patch": "Patch",
-    "lang": "Language",
-    "langFr": "Français",
-    "langEn": "English",
     "download": "Download",
-    "share": "Share",
+    "share": "Copy image",
     "copied": "Link copied",
-    "enlarge": "Enlarge",
-    "close": "Close",
     "imageAlt": "Patch {patch} infographic ({region})",
     "loading": "Loading…",
     "empty": "No infographic yet: it will be generated when the current patch ends.",
     "generatedAt": "Generated on {date}",
-    "shareText": "Patch {patch} recap on Lelanation",
     "regions": {
       "all": "All",
       "euw": "EUW",
       "kr": "Korea"
     },
-    "regionLabel": "Region"
+    "regionLabel": "Region",
+    "imageCopied": "Image copied",
+    "copyError": "Copy failed",
+    "enlarge": "Enlarge",
+    "close": "Close"
   }
 }

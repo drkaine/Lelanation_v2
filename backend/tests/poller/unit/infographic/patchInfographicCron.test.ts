@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest'
 import { runPatchInfographicOnce } from '../../../../src/cron/patchInfographic.js'
-import { parseChampionNames } from '../../../../src/infographic/patchInfographicIo.js'
+import { isFinalManifest, parseChampionNames } from '../../../../src/infographic/patchInfographicIo.js'
 import type { PatchInfographicDeps } from '../../../../src/infographic/patchInfographicJob.js'
 
 describe('parseChampionNames', () => {
@@ -34,5 +34,14 @@ describe('runPatchInfographicOnce', () => {
     expect(await runPatchInfographicOnce({}, deps)).toBeNull()
     expect(error).toHaveBeenCalled()
     expect(dispose).toHaveBeenCalled()
+  })
+})
+
+describe('isFinalManifest', () => {
+  test('provisional manifest is not final; legacy and final ones are', () => {
+    expect(isFinalManifest('{"patch":"16.23","provisional":true}')).toBe(false)
+    expect(isFinalManifest('{"patch":"16.23","provisional":false}')).toBe(true)
+    expect(isFinalManifest('{"patch":"16.22"}')).toBe(true)
+    expect(isFinalManifest('not json')).toBe(false)
   })
 })

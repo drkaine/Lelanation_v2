@@ -26,6 +26,15 @@ export function parseChampionNames(
   return map
 }
 
+/** Manifest d'un patch clos ; `provisional: true` = généré patch ouvert, à refaire. */
+export function isFinalManifest(raw: string): boolean {
+  try {
+    return (JSON.parse(raw) as { provisional?: unknown }).provisional !== true
+  } catch {
+    return false
+  }
+}
+
 export interface DefaultDepsOptions {
   frontendPublicDir?: string
   apiBase?: string
@@ -64,7 +73,12 @@ export function createDefaultPatchInfographicDeps(
       const dir = outDirs[0]
       if (!existsSync(dir)) return new Set<string>()
       const entries = await readdir(dir)
-      return new Set(entries.filter((p) => existsSync(join(dir, p, 'manifest.json'))))
+      const done = new Set<string>()
+      for (const p of entries) {
+        const file = join(dir, p, 'manifest.json')
+        if (existsSync(file) && isFinalManifest(await readFile(file, 'utf8'))) done.add(p)
+      }
+      return done
     },
     renderPng: async (html, rel) => {
       browser ??= await launchChromium()

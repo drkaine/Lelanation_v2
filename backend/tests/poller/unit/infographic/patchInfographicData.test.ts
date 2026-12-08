@@ -28,6 +28,8 @@ function raw(): RawPatchStats {
       ],
     },
     sides: { sideWinrate: { blue: { winrate: 49.2 }, red: { winrate: 50.8 } } },
+    abandons: { earlySurrenderRate: 2.3, surrenderRate: 28.76 },
+    otpChampions: { champions: [{ games: 30 }, { games: 3 }] },
     teams: { objectiveFirstWinrateGlobal: { firstBlood: 57.3, inhibitor: 90.46, baron: 80.77 } },
     duration: {
       buckets: [
@@ -46,6 +48,12 @@ describe('buildInfographicData', () => {
 
   test('header fields', () => {
     expect(d).toMatchObject({ patch: '16.23', region: 'EUW1', matches: 1000, blue: 49.2, red: 50.8 })
+  })
+
+  test('surrender = early + normal surrender; OTP share of champion games', () => {
+    expect(d.surrender).toBe(31.06)
+    // 33 parties OTP / 960 parties champions (tous, y compris inconnus)
+    expect(d.otp).toBe(3.44)
   })
 
   test('most played sorted by games, pick rate per match, unknown champions skipped', () => {

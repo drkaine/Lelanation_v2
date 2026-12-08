@@ -88,8 +88,10 @@
         </button>
       </div>
       <div class="flex min-h-0 flex-1 flex-col overflow-y-auto p-2 lg:flex-none">
-        <StatisticsRegionFilter />
-        <StatisticsOtpPlayersFilter />
+        <template v-if="globalFilters">
+          <StatisticsRegionFilter />
+          <StatisticsOtpPlayersFilter />
+        </template>
         <slot />
       </div>
       <div class="shrink-0 border-t border-primary/25 p-3 lg:hidden">
@@ -140,8 +142,10 @@ withDefaults(
     activeFiltersCount: number
     /** Classes of the content wrapper (padding differs between pages). */
     mainClass?: string | string[]
+    /** Filtres globaux du site (région, joueurs OTP) ; `false` pour une page qui a les siens. */
+    globalFilters?: boolean
   }>(),
-  { mainClass: 'max-lg:pb-20' }
+  { mainClass: 'max-lg:pb-20', globalFilters: true }
 )
 
 const emit = defineEmits<{

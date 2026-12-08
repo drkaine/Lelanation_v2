@@ -40,15 +40,23 @@ describe('resolveInfographicSelection', () => {
       lang: 'en',
     })
   })
-  it('keeps a valid query', () => {
-    expect(
-      resolveInfographicSelection(index, { patch: '16.9', region: 'EUW1', lang: 'fr' }, 'en')
-    ).toEqual({ patch: '16.9', region: 'EUW1', lang: 'fr' })
+  it('keeps a valid patch / region; language always follows the site locale', () => {
+    const urlQuery = { patch: '16.9', region: 'EUW1', lang: 'fr' }
+    expect(resolveInfographicSelection(index, urlQuery, 'en')).toEqual({
+      patch: '16.9',
+      region: 'EUW1',
+      lang: 'en',
+    })
   })
-  it('region missing on that patch → ALL; unknown patch → latest; unknown lang → locale', () => {
-    expect(
-      resolveInfographicSelection(index, { patch: '16.9', region: 'KR', lang: 'de' }, 'fr')
-    ).toEqual({ patch: '16.9', region: 'ALL', lang: 'fr' })
+  it('locale without infographic (e.g. de) → first available language', () => {
+    expect(resolveInfographicSelection(index, {}, 'de')?.lang).toBe('fr')
+  })
+  it('region missing on that patch → ALL; unknown patch → latest', () => {
+    expect(resolveInfographicSelection(index, { patch: '16.9', region: 'KR' }, 'fr')).toEqual({
+      patch: '16.9',
+      region: 'ALL',
+      lang: 'fr',
+    })
     expect(resolveInfographicSelection(index, { patch: '1.0' }, 'fr')?.patch).toBe('16.23')
   })
   it('empty index → null', () => {

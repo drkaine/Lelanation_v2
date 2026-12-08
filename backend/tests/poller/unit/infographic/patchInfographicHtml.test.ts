@@ -10,6 +10,8 @@ const data: InfographicData = {
   matches: 434338,
   blue: 49.8,
   red: 50.2,
+  surrender: 31.06,
+  otp: 3.02,
   pop: [champ('Ezreal', 'Ezreal', 'Ezreal')],
   wr: [champ('Belveth', "Bel'Veth", "Bel'Veth")],
   ban: [champ('Nunu', 'Nunu & Willump', 'Nunu et Willump')],
@@ -36,6 +38,32 @@ describe('formatPct', () => {
 })
 
 describe('renderInfographicHtml', () => {
+  test('fr KPIs: surrender and OTP share, short labels', () => {
+    const html = renderInfographicHtml(data, 'fr', { assetBase: '/' })
+    expect(html).toContain(`Pourcentage Surrender</small><b class="t">${formatPct(31.06, 'fr')}`)
+    expect(html).toContain(`Pourcentage d’OTP</small><b class="t">${formatPct(3.02, 'fr')}`)
+    expect(html).toContain('Meilleur WR')
+    expect(html).toContain(' PR')
+    expect(html).toContain('Winrate par côtés et durée')
+    expect(html).not.toContain('Gagne après')
+  })
+
+  test('en KPIs and labels', () => {
+    const html = renderInfographicHtml(data, 'en', { assetBase: '/' })
+    expect(html).toContain('Surrender rate</small><b class="t">31.06%')
+    expect(html).toContain('OTP rate</small><b class="t">3.02%')
+    expect(html).toContain('Highest WR')
+    expect(html).toContain('Winrate by side & length')
+  })
+
+  test('role kings: Supp label, no rank number', () => {
+    const html = renderInfographicHtml({ ...data, roles: [{ ...data.roles[0], role: 'SUPPORT' }] }, 'fr', { assetBase: '/' })
+    expect(html).toContain('Supp ·')
+    expect(html).not.toContain('Support')
+    // un numéro par ligne de pop / wr / ban, aucun pour les rôles
+    expect(html.match(/class="n"/g)?.length).toBe(3)
+  })
+
   test('french labels, number format and region', () => {
     const html = renderInfographicHtml(data, 'fr', { assetBase: '/' })
     expect(html).toContain('<html lang="fr">')

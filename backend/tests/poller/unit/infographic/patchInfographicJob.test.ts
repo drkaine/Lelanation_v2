@@ -6,6 +6,7 @@ const stats = {
   'overview-sides': { sideWinrate: { blue: { winrate: 50 }, red: { winrate: 50 } } },
   'overview-teams': { objectiveFirstWinrateGlobal: { baron: 80 } },
   'overview-duration-winrate': { buckets: [{ durationMin: 25, matchCount: 10 }] },
+  'overview-abandons': { earlySurrenderRate: 1, surrenderRate: 20 },
 } as Record<string, unknown>
 
 function makeDeps(over: Partial<PatchInfographicDeps> = {}) {
@@ -72,11 +73,11 @@ describe('runPatchInfographicJob', () => {
     expect(deps.renderPng).not.toHaveBeenCalled()
   })
 
-  test('explicit patch skips detection and regenerates', async () => {
+  test('explicit patch bypasses the already-generated check and regenerates', async () => {
     const { deps, calls } = makeDeps({ listGenerated: async () => new Set(['16.22']) })
     const out = await runPatchInfographicJob(deps, { patch: '16.22' })
     expect(out.status).toBe('generated')
-    expect(calls.some((c) => c.startsWith('versions-with-matches'))).toBe(false)
+    expect(calls.some((c) => c.startsWith('versions-with-matches'))).toBe(true) // statut provisoire
     expect(calls).toContain('champions?version=16.22&region=EUW1')
   })
 
@@ -92,5 +93,17 @@ describe('runPatchInfographicJob', () => {
     expect(out).toEqual({ status: 'failed', patch: '16.23', error: 'Error: HTTP 500' })
     expect(written).toEqual({})
     expect(deps.log.error).toHaveBeenCalled()
+  })
+
+  test('forced on a still-open patch → manifest provisional (regenerated once it closes)', async () => {
+    const { deps, written } = makeDeps()
+    await runPatchInfographicJob(deps, { patch: '16.24' })
+    expect(JSON.parse(written['16.24/manifest.json']).provisional).toBe(true)
+  })
+
+  test('forced on a closed patch → manifest final', async () => {
+    const { deps, written } = makeDeps()
+    await runPatchInfographicJob(deps, { patch: '16.23' })
+    expect(JSON.parse(written['16.23/manifest.json']).provisional).toBe(false)
   })
 })

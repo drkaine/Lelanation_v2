@@ -28,6 +28,9 @@ export interface RawPatchStats {
   sides: { sideWinrate: { blue: { winrate: number }; red: { winrate: number } } }
   teams: { objectiveFirstWinrateGlobal: Record<string, number> }
   duration: { buckets: Array<{ durationMin: number; matchCount: number }> }
+  abandons: { earlySurrenderRate: number; surrenderRate: number }
+  /** `champions?otpPlayers=only` : parties jouées par des OTP */
+  otpChampions: { champions: Array<{ games: number }> }
 }
 
 export interface InfographicChampion {
@@ -45,6 +48,10 @@ export interface InfographicData {
   matches: number
   blue: number
   red: number
+  /** % de parties finies par surrender (early + normal) */
+  surrender: number
+  /** % des parties champion jouées par des OTP */
+  otp: number
   pop: InfographicChampion[]
   wr: InfographicChampion[]
   ban: InfographicChampion[]
@@ -68,6 +75,7 @@ const DURATION_BUCKETS: Array<[number, number]> = [
   [45, Infinity],
 ]
 
+const sumGames = (list: Array<{ games: number }>) => list.reduce((s, c) => s + c.games, 0)
 const round2 = (x: number) => Math.round(x * 100) / 100
 
 export function buildInfographicData(
@@ -112,12 +120,15 @@ export function buildInfographicData(
     ),
   }))
 
+  const allGames = sumGames(raw.champions.champions)
   return {
     patch,
     region,
     matches,
     blue: raw.sides.sideWinrate.blue.winrate,
     red: raw.sides.sideWinrate.red.winrate,
+    surrender: round2(raw.abandons.earlySurrenderRate + raw.abandons.surrenderRate),
+    otp: allGames > 0 ? round2((sumGames(raw.otpChampions.champions) / allGames) * 100) : 0,
     pop: top(known, (c) => c.games),
     wr: top(
       known.filter((c) => pickPct(c.games) >= MIN_PICK_FOR_WINRATE),

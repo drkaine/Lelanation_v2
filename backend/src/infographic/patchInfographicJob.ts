@@ -16,7 +16,7 @@ export interface PatchInfographicDeps {
   /** GET `/api/stats/<path>` → JSON */
   fetchJson: (path: string) => Promise<unknown>
   loadNames: () => Promise<ChampionNameMap>
-  /** Patches dont le manifest existe déjà */
+  /** Patches dont le manifest définitif existe déjà (les provisoires sont à refaire) */
   listGenerated: () => Promise<Set<string>>
   /** Capture le HTML en PNG à `relPath` (relatif au dossier des infographies) */
   renderPng: (html: string, relPath: string) => Promise<void>
@@ -43,13 +43,15 @@ const LANGS: InfographicLang[] = ['fr', 'en']
 
 async function fetchRaw(deps: PatchInfographicDeps, patch: string, region: string): Promise<RawPatchStats> {
   const q = `?version=${encodeURIComponent(patch)}${region === ALL_REGIONS ? '' : `&region=${encodeURIComponent(region)}`}`
-  const [champions, sides, teams, duration] = await Promise.all([
+  const [champions, sides, teams, duration, abandons, otpChampions] = await Promise.all([
     deps.fetchJson(`champions${q}`),
     deps.fetchJson(`overview-sides${q}`),
     deps.fetchJson(`overview-teams${q}`),
     deps.fetchJson(`overview-duration-winrate${q}`),
+    deps.fetchJson(`overview-abandons${q}`),
+    deps.fetchJson(`champions${q}&otpPlayers=only`),
   ])
-  return { champions, sides, teams, duration } as RawPatchStats
+  return { champions, sides, teams, duration, abandons, otpChampions } as RawPatchStats
 }
 
 export interface InfographicIndexEntry {
@@ -76,14 +78,19 @@ export async function runPatchInfographicJob(
   deps: PatchInfographicDeps,
   opts: { patch?: string } = {},
 ): Promise<PatchInfographicResult> {
+  const { versions } = (await deps.fetchJson('versions-with-matches')) as {
+    versions: Array<{ version: string; matchCount: number }>
+  }
   let patch = opts.patch ?? null
   if (!patch) {
-    const { versions } = (await deps.fetchJson('versions-with-matches')) as {
-      versions: Array<{ version: string; matchCount: number }>
-    }
     patch = pickPatchToGenerate(versions, await deps.listGenerated(), deps.minNextPatchMatches)
     if (!patch) return { status: 'idle' }
   }
+  const target = patch
+  // Patch encore ouvert (généré à la main) : manifest provisoire, le cron le refera à sa clôture.
+  const provisional = !versions.some(
+    (v) => compareVersions(v.version, target) > 0 && v.matchCount >= deps.minNextPatchMatches,
+  )
 
   try {
     const names = await deps.loadNames()
@@ -99,7 +106,11 @@ export async function runPatchInfographicJob(
     }
     await deps.writeText(
       `${patch}/manifest.json`,
-      JSON.stringify({ patch, generatedAt: new Date().toISOString(), regions: [ALL_REGIONS, ...regions], files }, null, 2),
+      JSON.stringify(
+        { patch, generatedAt: new Date().toISOString(), provisional, regions: [ALL_REGIONS, ...regions], files },
+        null,
+        2,
+      ),
     )
     await updateIndex(deps, { patch, regions: [ALL_REGIONS, ...regions], langs: LANGS, generatedAt: new Date().toISOString() })
     await deps.log.info('Patch infographic generated', { patch, files: files.length })
