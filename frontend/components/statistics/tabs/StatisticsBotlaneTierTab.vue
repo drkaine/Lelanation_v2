@@ -310,9 +310,9 @@ const botlaneMobileSortOptions = computed<StatisticsMobileSortOption[]>(() => [
                       :src="statsRoleIconPath(duoRole(row, i)!)"
                       :alt="statsRoleLabel(duoRole(row, i)!)"
                       :title="statsRoleLabel(duoRole(row, i)!)"
-                      class="absolute -bottom-1 -right-1 h-4 w-4 rounded-sm bg-black/80 p-px"
-                      width="16"
-                      height="16"
+                      class="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-sm bg-black/80"
+                      width="8"
+                      height="8"
                     />
                     <img
                       loading="lazy"

@@ -71,6 +71,19 @@ export function itemPathQuery(locked: readonly (number | null)[], opponent: numb
 }
 
 /** Sans clic : colonnes de base. Verrou/adversaire : verrouillées figées, autres depuis le chemin. */
+/** Sans verrou : items de base + profil de lane reçu du chemin (même item, même colonne). */
+function withLane(
+  items: readonly ItemSlotItem[],
+  pathItems: readonly ItemPathItem[] | undefined
+): ItemPathItem[] {
+  if (!pathItems?.length) return [...items]
+  const laneById = new Map(pathItems.map(it => [it.itemId, it]))
+  return items.map(it => {
+    const p = laneById.get(it.itemId)
+    return p?.lane ? { ...it, lane: p.lane, laneScore: p.laneScore } : it
+  })
+}
+
 export function mergeLockedColumns(
   base: readonly ItemSlotColumn[],
   pathData: ItemPathResponse | null,
@@ -88,7 +101,7 @@ export function mergeLockedColumns(
         ? (pathData.slots.find(c => c.slot === col.slot)?.items ?? []).map(it =>
             it.avgTimestampMs > 0 ? it : { ...it, avgTimestampMs: baseTime.get(it.itemId) ?? 0 }
           )
-        : col.items
+        : withLane(col.items, pathData?.slots.find(c => c.slot === col.slot)?.items)
     return {
       slot: col.slot,
       index,
@@ -172,3 +185,19 @@ export function itemsAcrossSlots(
     pickrate: pct(games, totalGames),
   }))
 }
+
+/** Dimensions du profil de lane, dans l'ordre d'affichage (matchups, items). */
+export const LANE_PROFILE_KEYS = [
+  'early',
+  'laneEconomy',
+  'kills',
+  'level',
+  'cs',
+  'vision',
+  'items',
+  'gank',
+  'dive',
+  'roam',
+  'objectives',
+  'pressure',
+] as const

@@ -106,6 +106,14 @@ describe('mergeLockedColumns : colonnes verrouillées figées, suivantes conditi
       [3143],
     ])
   })
+  it('sans verrou : items de base enrichis du profil de lane reçu', () => {
+    const out = mergeLockedColumns(base, { ...pathData, locked: [] }, [])
+    const col0 = out.find(c => c.slot === 0)!
+    expect(col0.items.find(i => i.itemId === 3111)!.lane).toEqual({
+      laneEconomy: 'smallAdvantage',
+    })
+    expect(col0.items.find(i => i.itemId === 3047)!.lane).toBeUndefined()
+  })
   it('colonne absente des données du chemin : vide', () => {
     const out = mergeLockedColumns(base, pathData, [3068])
     expect(out[3]!.items).toEqual([])

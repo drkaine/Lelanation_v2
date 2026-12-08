@@ -87,7 +87,28 @@
           </div>
         </section>
       </div>
-      <h3 v-if="mode === 'order'" class="is-title">{{ t('statisticsPage.itemPathByOrder') }}</h3>
+      <div v-if="mode === 'order'" class="is-title-row">
+        <h3 class="is-title">{{ t('statisticsPage.itemPathByOrder') }}</h3>
+        <button
+          type="button"
+          class="is-info"
+          :aria-expanded="legendOpen"
+          aria-controls="item-path-lane-legend"
+          :title="t('statisticsPage.itemPathLaneProfile')"
+          @click="legendOpen = !legendOpen"
+        >
+          i
+        </button>
+      </div>
+      <dl v-if="mode === 'order' && legendOpen" id="item-path-lane-legend" class="is-legend">
+        <div v-for="key in LANE_PROFILE_KEYS" :key="key">
+          <dt>
+            {{ t(`statisticsPage.championMatchupDominanceShort.${key}`) }} —
+            {{ t(`statisticsPage.championMatchupDominance.${key}`) }}
+          </dt>
+          <dd>{{ t(`statisticsPage.championMatchupDominanceDetail.${key}`) }}</dd>
+        </div>
+      </dl>
       <div v-if="mode === 'order'" class="is-grid">
         <section v-if="starters.length" class="is-col">
           <h3 class="is-head">{{ t('statisticsPage.itemPathStarting') }}</h3>
@@ -181,6 +202,8 @@
             <li v-if="!col.items.length" class="is-row-empty">—</li>
           </ul>
         </section>
+      </div>
+      <div v-if="mode === 'order'" class="is-cards">
         <section v-for="card in acrossCards" :key="card.key" class="is-col">
           <h3 class="is-head">{{ t(`statisticsPage.itemCardSection.${card.key}`) }}</h3>
           <ul class="is-list" :class="{ 'is-list-pending': pathPending }">
@@ -216,6 +239,61 @@
             <li v-if="!card.items.length" class="is-row-empty">—</li>
           </ul>
         </section>
+        <section v-if="opponents.length" class="is-col">
+          <h3 class="is-head">{{ t('statisticsPage.itemPathMatchups') }}</h3>
+          <ul class="is-list" :class="{ 'is-list-pending': pathPending }">
+            <li v-for="o in opponents" :key="o.opponentChampionId">
+              <button
+                type="button"
+                class="is-row is-lockable"
+                :class="{ 'is-locked': o.opponentChampionId === opponent }"
+                :aria-pressed="o.opponentChampionId === opponent"
+                :title="t('statisticsPage.itemPathOpponentHint')"
+                @click="onOpponent(o.opponentChampionId)"
+              >
+                <img
+                  v-if="championImage?.(o.opponentChampionId)"
+                  :src="championImage?.(o.opponentChampionId) ?? ''"
+                  :alt="championName?.(o.opponentChampionId) ?? String(o.opponentChampionId)"
+                  :title="championName?.(o.opponentChampionId) ?? String(o.opponentChampionId)"
+                  class="is-icon"
+                  width="36"
+                  height="36"
+                  loading="lazy"
+                />
+                <span v-else class="is-icon is-icon-empty">{{
+                  championName?.(o.opponentChampionId) ?? o.opponentChampionId
+                }}</span>
+                <dl class="is-stats">
+                  <div>
+                    <dt>{{ t('statisticsPage.itemSlotWr') }}</dt>
+                    <dd :class="wrClass(o.winrate)">{{ o.winrate.toFixed(1) }}</dd>
+                  </div>
+                  <div>
+                    <dt>{{ t('statisticsPage.itemSlotPr') }}</dt>
+                    <dd>{{ o.pickrate.toFixed(1) }}</dd>
+                  </div>
+                  <div>
+                    <dt>{{ t('statisticsPage.itemSlotGames') }}</dt>
+                    <dd>{{ o.games.toLocaleString(locale) }}</dd>
+                  </div>
+                </dl>
+                <span class="is-badges">
+                  <span
+                    v-for="b in laneBadges(o.lane, 4)"
+                    :key="b.key"
+                    :class="['is-badge', `is-badge-${b.tone}`]"
+                    >{{ t(`statisticsPage.championMatchupDominanceShort.${b.key}`) }}
+                    {{ t(`statisticsPage.championMatchupSignalLevelShort.${b.level}`) }}</span
+                  >
+                  <span v-if="!laneBadges(o.lane, 4).length" class="is-badge">{{
+                    t('statisticsPage.championMatchupSignalLevelShort.even')
+                  }}</span>
+                </span>
+              </button>
+            </li>
+          </ul>
+        </section>
       </div>
       <div v-if="mode === 'order' && fetchPath" class="is-lockbar">
         <span>{{
@@ -234,68 +312,6 @@
           {{ t('statisticsPage.itemLockReset') }}
         </button>
       </div>
-      <section v-if="mode === 'order' && opponents.length" class="is-opponents">
-        <h3 class="is-title">{{ t('statisticsPage.itemPathMatchups') }}</h3>
-        <table class="is-table">
-          <thead>
-            <tr>
-              <th>{{ t('statisticsPage.championMatchupProfileOpponent') }}</th>
-              <th>{{ t('statisticsPage.itemSlotWr') }}</th>
-              <th>{{ t('statisticsPage.itemSlotPr') }}</th>
-              <th>{{ t('statisticsPage.itemSlotGames') }}</th>
-              <th>{{ t('statisticsPage.itemPathLaneProfile') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="o in opponents"
-              :key="o.opponentChampionId"
-              :class="{ 'is-opp-active': o.opponentChampionId === opponent }"
-            >
-              <td>
-                <button
-                  type="button"
-                  class="is-opp"
-                  :aria-pressed="o.opponentChampionId === opponent"
-                  :title="t('statisticsPage.itemPathOpponentHint')"
-                  @click="onOpponent(o.opponentChampionId)"
-                >
-                  <img
-                    v-if="championImage?.(o.opponentChampionId)"
-                    :src="championImage?.(o.opponentChampionId) ?? ''"
-                    :alt="championName?.(o.opponentChampionId) ?? String(o.opponentChampionId)"
-                    :title="championName?.(o.opponentChampionId) ?? String(o.opponentChampionId)"
-                    class="is-icon"
-                    width="28"
-                    height="28"
-                    loading="lazy"
-                  />
-                  <span v-else>{{
-                    championName?.(o.opponentChampionId) ?? o.opponentChampionId
-                  }}</span>
-                </button>
-              </td>
-              <td :class="wrClass(o.winrate)">{{ o.winrate.toFixed(1) }}</td>
-              <td>{{ o.pickrate.toFixed(1) }}</td>
-              <td>{{ o.games.toLocaleString(locale) }}</td>
-              <td>
-                <span class="is-badges">
-                  <span
-                    v-for="b in laneBadges(o.lane, 4)"
-                    :key="b.key"
-                    :class="['is-badge', `is-badge-${b.tone}`]"
-                    >{{ t(`statisticsPage.championMatchupDominanceShort.${b.key}`) }}
-                    {{ t(`statisticsPage.championMatchupSignalLevelShort.${b.level}`) }}</span
-                  >
-                  <span v-if="!laneBadges(o.lane, 4).length" class="is-badge">{{
-                    t('statisticsPage.championMatchupSignalLevelShort.even')
-                  }}</span>
-                </span>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </section>
     </div>
   </div>
 </template>
@@ -315,6 +331,7 @@ import {
   itemPathQuery,
   itemsAcrossSlots,
   laneBadges,
+  LANE_PROFILE_KEYS,
   mergeLockedColumns,
   popularAndWinning,
   toggleItemLock,
@@ -338,6 +355,7 @@ const props = defineProps<{
 const { t, locale } = useI18n()
 
 const columns = computed(() => props.data?.slots ?? [])
+const legendOpen = ref(false)
 
 const locked = ref<ItemLock>([])
 const opponent = ref<number | null>(null)
@@ -473,20 +491,24 @@ function wrClass(wr: number): string {
   color: #f0e6d2;
 }
 .is-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.is-grid .is-list {
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+.is-grid .is-list > li {
+  flex: 0 1 220px;
+  min-width: 0;
+}
+.is-cards {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 10px;
   align-items: start;
-}
-@media (max-width: 1100px) {
-  .is-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-@media (max-width: 640px) {
-  .is-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+  margin-top: 10px;
 }
 .is-col {
   padding: 10px;
@@ -499,7 +521,7 @@ function wrClass(wr: number): string {
   margin: 0 0 8px;
   font-size: 14px;
   font-weight: 700;
-  color: #f0e6d2;
+  color: var(--color-gold-300);
   text-align: center;
 }
 .is-list {
@@ -542,6 +564,51 @@ function wrClass(wr: number): string {
   color: #a09b8c;
   text-align: center;
 }
+.is-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.is-title-row .is-title {
+  margin: 0;
+}
+.is-info {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid rgb(200 170 110 / 60%);
+  border-radius: 9999px;
+  background: none;
+  color: #c8aa6e;
+  font-size: 11px;
+  font-style: italic;
+  font-weight: 700;
+  cursor: pointer;
+}
+.is-info[aria-expanded='true'] {
+  background: rgb(200 170 110 / 15%);
+}
+.is-legend {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 6px 16px;
+  margin: 6px 0 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 25%);
+  font-size: 11px;
+}
+.is-legend dt {
+  font-weight: 600;
+  color: #f0e6d2;
+}
+.is-legend dd {
+  margin: 0;
+  color: #a09b8c;
+}
 .is-badges {
   display: flex;
   flex-wrap: wrap;
@@ -579,46 +646,6 @@ function wrClass(wr: number): string {
   color: #f0e6d2;
   font: inherit;
   cursor: pointer;
-}
-.is-opponents {
-  margin-top: 14px;
-  padding: 10px 12px;
-  border: 1px solid #463714;
-  border-radius: 10px;
-  background: var(--color-chrome);
-  overflow-x: auto;
-}
-.is-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-.is-table th,
-.is-table td {
-  padding: 4px 6px;
-  border-bottom: 1px solid #1e2328;
-  text-align: left;
-}
-.is-table th {
-  color: #a09b8c;
-  font-weight: 600;
-}
-.is-opp {
-  display: flex;
-  align-items: center;
-  padding: 0;
-  border: none;
-  background: none;
-  color: inherit;
-  cursor: pointer;
-}
-.is-opp .is-icon {
-  width: 28px;
-  height: 28px;
-}
-.is-opp-active td {
-  background: rgb(200 170 110 / 12%);
 }
 .is-icon {
   flex: none;
