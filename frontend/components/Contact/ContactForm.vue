@@ -57,6 +57,16 @@
         class="w-full resize-y rounded border border-primary/50 bg-background px-3 py-2 text-text"
       />
     </div>
+    <ClientOnly>
+      <altcha-widget
+        ref="captchaEl"
+        :challenge="apiUrl('/api/contact/challenge')"
+        auto="onfocus"
+        :language="locale === 'fr' ? 'fr-fr' : 'en'"
+        :configuration="captchaConfig"
+        @statechange="onCaptchaState"
+      />
+    </ClientOnly>
     <p v-if="contactFeedback" :class="contactError ? 'text-error' : 'text-green-400'">
       {{ contactFeedback }}
     </p>
@@ -99,7 +109,35 @@ const emit = defineEmits<{
   cancel: []
 }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+
+// ALTCHA: open-source proof-of-work, self-hosted, no cookie nor tracking.
+const captchaEl = ref<
+  HTMLElement & { verify?: () => Promise<{ payload?: string } | null>; reset?: () => void }
+>()
+const captchaPayload = ref('')
+const captchaConfig = JSON.stringify({ humanInteractionSignature: false, hideLogo: true })
+
+onMounted(async () => {
+  await import('altcha')
+  await import('altcha/i18n/fr-fr')
+})
+
+function onCaptchaState(ev: Event) {
+  const detail = (ev as CustomEvent<{ state?: string; payload?: string }>).detail
+  captchaPayload.value = detail?.state === 'verified' && detail.payload ? detail.payload : ''
+}
+
+async function resolveCaptchaPayload(): Promise<string> {
+  if (captchaPayload.value) return captchaPayload.value
+  const result = await captchaEl.value?.verify?.().catch(() => null)
+  return result?.payload ?? ''
+}
+
+function resetCaptcha() {
+  captchaPayload.value = ''
+  captchaEl.value?.reset?.()
+}
 
 const contactSending = ref(false)
 const contactFeedback = ref('')
@@ -116,11 +154,18 @@ async function submitContact() {
   contactFeedback.value = ''
   contactError.value = false
   try {
+    const altcha = await resolveCaptchaPayload()
+    if (!altcha) {
+      contactFeedback.value = t('contactModal.captchaRequired')
+      contactError.value = true
+      return
+    }
     const res = await fetch(apiUrl('/api/contact'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(contactForm.value),
+      body: JSON.stringify({ ...contactForm.value, altcha }),
     })
+    resetCaptcha()
     if (!res.ok) {
       const data = await res.json().catch(() => ({}))
       contactFeedback.value = (data.error as string) || t('contactModal.error')

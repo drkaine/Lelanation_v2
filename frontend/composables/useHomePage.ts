@@ -43,6 +43,7 @@ type HomeBootstrapPayload = {
   tierByRole: Array<{ role: string; champions: HomeTierListRow[] }>
   patchMatchCount: number
   videoCount: number
+  guideCount?: number
   latestVideos: YouTubeVideo[]
 }
 
@@ -183,6 +184,7 @@ export function useHomePage() {
     builds: homeData.value?.totalBuilds ?? 0,
     matches: homeData.value?.patchMatchCount ?? 0,
     videos: homeData.value?.videoCount ?? 0,
+    guides: homeData.value?.guideCount ?? 0,
     patch: homeData.value?.patch ?? '',
     season: homeData.value?.season ?? lolSeasonFromGameVersion('16.12.1'),
   }))

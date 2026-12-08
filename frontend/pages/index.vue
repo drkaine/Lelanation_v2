@@ -77,6 +77,10 @@
             <strong>{{ formatStat(stats.videos) }}</strong>
             <span>{{ t('homeTest.statVideos') }}</span>
           </li>
+          <li>
+            <strong>{{ formatStat(stats.guides) }}</strong>
+            <span>{{ t('homeTest.statGuides') }}</span>
+          </li>
         </ul>
       </div>
 

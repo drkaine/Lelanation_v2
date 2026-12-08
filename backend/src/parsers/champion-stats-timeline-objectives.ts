@@ -162,6 +162,12 @@ export function timelineChampionObjectiveMetrics(
     }
   }
 
+  addChampionObjectiveKillBuckets(out);
+  return out;
+}
+
+/** Buckets `*_kill_ge*_game` dérivés des compteurs kill (timeline ou réhydratation normalisée). */
+export function addChampionObjectiveKillBuckets(out: Record<string, number>): void {
   // Prefix yields count_baron_kill_ge{1,2,3p}_game only — not the dropped count_baron_kill column.
   addPerGameKillBuckets(out, "sum_baron_kills", "count_baron_kill");
   addPerGameKillBuckets(out, "count_dragon_kill", "count_dragon_kill");
@@ -169,8 +175,6 @@ export function timelineChampionObjectiveMetrics(
   addPerGameKillBuckets(out, "count_inhibitor_kill", "count_inhibitor_kill");
   addHordeKillBuckets(out);
   addRiftHeraldKillBuckets(out);
-
-  return out;
 }
 
 function addPerGameKillBuckets(

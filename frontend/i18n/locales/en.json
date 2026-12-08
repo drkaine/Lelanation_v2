@@ -3850,6 +3850,7 @@
     "submit": "Send",
     "success": "Message sent. Thank you!",
     "error": "Error sending message.",
+    "captchaRequired": "Please complete the anti-bot check before sending.",
     "close": "Close"
   },
   "admin": {
@@ -4309,6 +4310,7 @@
     "statMatches": "games analyzed",
     "statBuilds": "builds",
     "statVideos": "videos",
+    "statGuides": "guides",
     "quickTitle": "Quick access",
     "metaTitle": "Patch meta",
     "metaSeeAll": "Full tier list",
@@ -4361,7 +4363,7 @@
       "create": {
         "step": "3 · Create",
         "title": "Your build",
-        "desc": "The editor shows each item’s winrate while you put your card together.",
+        "desc": "The editor allows you to compose your card.",
         "cta": "Open the editor"
       }
     },

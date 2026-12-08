@@ -279,6 +279,21 @@ function applyTowerAndObjectiveExtras(dto: Record<string, unknown>, self: Row, o
   setDtoMetric(dto, "sum_turret_plate_taken_by_opponent", n(opp.turret_plates_taken));
   setDtoMetric(dto, "sum_objective_stolen", n(self.epic_monster_steals));
   setDtoMetric(dto, "sum_objective_stolen_by_opponent", n(opp.epic_monster_steals));
+  applyEpicMonsterObjectives(dto, self, "");
+  applyEpicMonsterObjectives(dto, opp, "_by_opponent");
+}
+
+/**
+ * Drake/herald/void depuis les challenges Riot persistés (pas d'événements timeline en base).
+ * Herald : voir applyNormalizedObjectiveCounts (split kill/assist via histogramme équipe).
+ * Approximations : dragon_kills inclut l'Elder ;
+ * void_monster_kill = kills seuls (pas d'assist).
+ */
+function applyEpicMonsterObjectives(dto: Record<string, unknown>, row: Row, suffix: string): void {
+  const drakeKills = n(row.dragon_kills);
+  setDtoMetric(dto, `sum_drake_kill${suffix}`, drakeKills);
+  setDtoMetric(dto, `sum_drake_assist${suffix}`, Math.max(0, n(row.dragon_takedowns) - drakeKills));
+  setDtoMetric(dto, `sum_void_kill${suffix}`, n(row.void_monster_kill));
 }
 
 export function applyNormalizedLaneMetrics(

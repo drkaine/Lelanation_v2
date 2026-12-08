@@ -3,10 +3,18 @@ import { join } from 'path'
 import { FileManager } from '../utils/fileManager.js'
 import { DiscordService } from '../services/DiscordService.js'
 import { createRateLimit } from '../utils/httpRateLimit.js'
+import { contactCaptcha } from '../services/contactCaptcha.js'
 
 const contactRateLimit = createRateLimit({ windowMs: 60_000, max: 10, keyPrefix: 'contact' })
 
 const router = Router()
+
+const challengeRateLimit = createRateLimit({ windowMs: 60_000, max: 30, keyPrefix: 'contact-challenge' })
+
+router.get('/challenge', challengeRateLimit, async (_req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store')
+  res.json(await contactCaptcha.createChallenge())
+})
 export const contactFilePath = join(process.cwd(), 'data', 'contact.json')
 const discord = new DiscordService()
 
@@ -43,11 +51,16 @@ router.post('/', contactRateLimit, async (req: Request, res: Response) => {
     req.body != null && typeof req.body === 'object' && !Array.isArray(req.body)
       ? req.body
       : {}
-  const { type, name, message, contact } = body as {
+  const { type, name, message, contact, altcha } = body as {
     type?: string
     name?: string
     message?: string
     contact?: string
+    altcha?: string
+  }
+
+  if (!(await contactCaptcha.verify(altcha))) {
+    return res.status(400).json({ error: 'Captcha verification failed', code: 'captcha' })
   }
 
   if (!type || !VALID_TYPES.includes(type as ContactType)) {

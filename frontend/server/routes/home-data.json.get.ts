@@ -6,6 +6,9 @@ import {
   resolveFrontendRoot,
 } from '~/utils/seoCatalog'
 import { lolSeasonFromGameVersion } from '~/utils/lolSeason'
+import { slimGuideVideos } from '~/utils/championGuideVideos'
+import { totalGuideCount } from '~/utils/guideCount'
+import type { MatchupGuidesByChampion } from '~/utils/matchupGuidesSheet'
 
 type TierRow = {
   rank: number
@@ -103,7 +106,21 @@ export default defineEventHandler(async event => {
       .map(enrichTierRow),
   }))
 
-  const sortedVideos = sortVideosByDate(listAllYouTubeVideosFromDisk(frontendRoot))
+  const allVideos = listAllYouTubeVideosFromDisk(frontendRoot)
+  const sortedVideos = sortVideosByDate(allVideos)
+
+  // Same sources as /guides/champion (route cached server-side, sheet read at most hourly).
+  const matchupGuides = await $fetch<MatchupGuidesByChampion>('/matchup-guides.json').catch(
+    (): MatchupGuidesByChampion => {
+      degradedReasons.push('matchupGuides')
+      return {}
+    }
+  )
+  const guideCount = totalGuideCount(
+    slimGuideVideos(allVideos),
+    championIndex.flatMap(champion => (champion.name ? [champion.name] : [])),
+    matchupGuides
+  )
 
   const payload = {
     patch,
@@ -113,6 +130,7 @@ export default defineEventHandler(async event => {
     tierByRole,
     patchMatchCount: overviewPayload.totalMatches ?? 0,
     videoCount: sortedVideos.length,
+    guideCount,
     latestVideos: sortedVideos.slice(0, 6),
     degraded: degradedReasons.length > 0,
     degradedReasons,

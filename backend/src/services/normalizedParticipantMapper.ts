@@ -1,6 +1,7 @@
 /**
  * Mappe une ligne `participants` + contexte match → ParsedParticipantDto pour l'agrégation.
  */
+import { normalizedObjectiveCounts } from "./normalizedObjectiveCounts.js";
 import type { ParsedItemDto, ParsedParticipantDto } from "../dto/match.dto.js";
 import { CHAMPION_STATS_METRIC_COLUMN_SET } from "../constants/championStatsMetricColumns.js";
 import {
@@ -183,6 +184,23 @@ function teamFirstFlagsFromRow(teamRow: ParticipantRow | undefined): TeamFirstOb
   }
 }
 
+/** count_* objectifs (champion_stats) + herald kill/assist (champion_vs) depuis participants/teams. */
+function applyNormalizedObjectiveCounts(
+  dto: Record<string, unknown>,
+  row: ParticipantRow,
+  opponentRow: ParticipantRow | undefined,
+  teamById: Map<number, ParticipantRow>,
+): void {
+  const self = normalizedObjectiveCounts(row, teamById.get(n(row.team_id)));
+  Object.assign(dto, self);
+  dto.sum_herald_kill = self.count_rift_herald_kill ?? 0;
+  dto.sum_herald_assist = self.count_rift_herald_assist ?? 0;
+  if (!opponentRow) return;
+  const opp = normalizedObjectiveCounts(opponentRow, teamById.get(n(opponentRow.team_id)));
+  dto.sum_herald_kill_by_opponent = opp.count_rift_herald_kill ?? 0;
+  dto.sum_herald_assist_by_opponent = opp.count_rift_herald_assist ?? 0;
+}
+
 export function participantRowsToParsedDtos(
   rows: ParticipantRow[],
   match: MatchContext,
@@ -279,6 +297,7 @@ export function participantRowsToParsedDtos(
     applyNormalizedRiotRootMetrics(dto, row);
     applyNormalizedBucketMetrics(dto, row, match.gameDurationSec);
     applyNormalizedLaneMetrics(dto, row, opponentRow, opponent.participantId);
+    applyNormalizedObjectiveCounts(dto, row, opponentRow, teamById);
 
     const pinkWards = Math.max(n(row.detector_wards_placed), n(row.control_wards_placed));
     if (CHAMPION_STATS_METRIC_COLUMN_SET.has("sum_detector_wards_placed")) {

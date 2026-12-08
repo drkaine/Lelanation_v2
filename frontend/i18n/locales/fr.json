@@ -3850,6 +3850,7 @@
     "submit": "Envoyer",
     "success": "Message envoyé. Merci !",
     "error": "Erreur lors de l'envoi.",
+    "captchaRequired": "Cochez la vérification anti-robot avant d'envoyer.",
     "close": "Fermer"
   },
   "admin": {
@@ -4309,6 +4310,7 @@
     "statMatches": "parties analysées",
     "statBuilds": "builds",
     "statVideos": "vidéos",
+    "statGuides": "guides",
     "quickTitle": "Accès rapide",
     "metaTitle": "Meta du patch",
     "metaSeeAll": "Tier list complète",
@@ -4361,7 +4363,7 @@
       "create": {
         "step": "3 · Créer",
         "title": "Ton build",
-        "desc": "L'éditeur te montre le winrate de chaque objet pendant que tu composes ta carte.",
+        "desc": "L'éditeur te laisse composer ta carte.",
         "cta": "Ouvrir l'éditeur"
       }
     },

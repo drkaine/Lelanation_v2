@@ -73,6 +73,12 @@ export default defineNuxtConfig({
   // SSR enabled by default in Nuxt 3 for MPA support
   // File-based routing via pages/ directory automatically creates routes
   ssr: true,
+  vue: {
+    compilerOptions: {
+      // ALTCHA anti-bot widget (web component, contact form).
+      isCustomElement: (tag: string) => tag === 'altcha-widget',
+    },
+  },
   // Nuxt imports PostCSS plugins as ESM; Tailwind 3 only exposes `tailwindcss/nesting` to require().
   postcss: {
     plugins: { 'tailwindcss/nesting/index.js': {}, 'tailwindcss/nesting': false },
