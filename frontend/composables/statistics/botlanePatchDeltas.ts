@@ -8,6 +8,11 @@ export type BotlaneTierRow = {
   wins: number
   winrate: number
   deltaVsPeersPp: number | null
+  /** Duo mode: duo WR − (WR A + WR B − 50), in pp. */
+  synergyPp?: number | null
+  /** Duo mode: roles of A and B (pairs can mix, e.g. TOP + JUNGLE). */
+  roleA?: string
+  roleB?: string
   note: number
   tier: string
 }
@@ -22,7 +27,10 @@ export type BotlaneTierRowWithPatchDelta = BotlaneTierRow & {
 }
 
 export function botlaneRowKey(row: BotlaneTierRow, mode: 'vs' | 'duo'): string {
-  if (mode === 'duo') return `${row.adcId}-${row.supportId}`
+  if (mode === 'duo') {
+    const roles = row.roleA && row.roleB ? `-${row.roleA}-${row.roleB}` : ''
+    return `${row.adcId}-${row.supportId}${roles}`
+  }
   return `${row.adcId}-${row.supportId}-${row.oppAdcId}-${row.oppSupportId}`
 }
 

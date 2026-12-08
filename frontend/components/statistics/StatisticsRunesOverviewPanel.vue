@@ -866,7 +866,7 @@ function runeSetLayout(
                 ly: runeSetLayout(s.runes, s),
               }))"
               :key="'unified-set-' + idx"
-              class="build-set-card rune-set-card relative h-full w-full min-w-0 rounded-xl border border-primary/30 px-1.5 pb-1.5 pt-3.5"
+              class="build-set-card rune-set-card statistics-overview-surface relative h-full w-full min-w-0 rounded-xl border border-primary/30 px-1.5 pb-1.5 pt-3.5"
             >
               <span
                 class="absolute left-0 top-0 z-10 flex h-5 min-w-5 items-center justify-center rounded-md bg-primary/30 px-1 text-[10px] font-bold tabular-nums text-text/90"
@@ -973,7 +973,7 @@ function runeSetLayout(
               ly: runeSetLayout(s.runes, s),
             }))"
             :key="block.key + '-' + idx"
-            class="build-set-card rune-set-card relative h-full w-full min-w-0 rounded-xl border border-primary/30 px-1.5 pb-1.5 pt-3.5"
+            class="build-set-card rune-set-card statistics-overview-surface relative h-full w-full min-w-0 rounded-xl border border-primary/30 px-1.5 pb-1.5 pt-3.5"
           >
             <span
               class="absolute left-0 top-0 z-10 flex h-5 min-w-5 items-center justify-center rounded-md bg-primary/30 px-1 text-[10px] font-bold tabular-nums text-text/90"

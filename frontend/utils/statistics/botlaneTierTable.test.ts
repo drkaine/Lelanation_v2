@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  renumberBotlaneRanks,
   botlaneChampionIds,
   sortBotlaneRows,
   tierLabelKey,
@@ -71,5 +72,23 @@ describe('botlaneChampionIds', () => {
   it('lists our duo, plus the enemy duo in vs mode', () => {
     expect(botlaneChampionIds(row({}), 'duo')).toEqual([1, 2])
     expect(botlaneChampionIds(row({}), 'vs')).toEqual([1, 2, 3, 4])
+  })
+})
+
+describe('synergy sort', () => {
+  it('sorts by synergyPp, missing synergy last', () => {
+    const rows = withBotlaneMetrics([
+      row({ adcId: 1, synergyPp: 1 }),
+      row({ adcId: 2, synergyPp: 4 }),
+      row({ adcId: 3 }),
+    ])
+    expect(sortBotlaneRows(rows, 'synergy', 'desc').map(r => r.adcId)).toEqual([2, 1, 3])
+  })
+})
+
+describe('renumberBotlaneRanks', () => {
+  it('keeps the rank order and numbers the kept rows 1..N', () => {
+    const rows = [{ rank: 7 }, { rank: 2 }, { rank: 40 }] as BotlaneTierRow[]
+    expect(renumberBotlaneRanks(rows).map(r => r.rank)).toEqual([2, 1, 3])
   })
 })

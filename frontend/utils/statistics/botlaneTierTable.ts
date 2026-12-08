@@ -2,7 +2,15 @@ import type { BotlaneTierRow } from '~/composables/statistics/botlanePatchDeltas
 
 export type BotlaneMode = 'vs' | 'duo'
 
-export type BotlaneSortKey = 'rank' | 'tier' | 'score' | 'winrate' | 'delta' | 'pickrate' | 'games'
+export type BotlaneSortKey =
+  | 'rank'
+  | 'tier'
+  | 'score'
+  | 'winrate'
+  | 'delta'
+  | 'pickrate'
+  | 'games'
+  | 'synergy'
 
 export type WithBotlaneMetrics<R> = R & { score: number; pickrate: number }
 
@@ -37,6 +45,8 @@ function sortValue(row: WithBotlaneMetrics<BotlaneTierRow>, key: BotlaneSortKey)
       return TIER_ORDER[row.tier] ?? 0
     case 'delta':
       return deltaSortValue(row.deltaVsPeersPp)
+    case 'synergy':
+      return deltaSortValue(row.synergyPp)
     default:
       return row[key]
   }
@@ -55,4 +65,11 @@ export function sortBotlaneRows<R extends WithBotlaneMetrics<BotlaneTierRow>>(
 export function botlaneChampionIds(row: BotlaneTierRow, mode: BotlaneMode): number[] {
   const ours = [row.adcId, row.supportId]
   return mode === 'vs' ? [...ours, row.oppAdcId, row.oppSupportId] : ours
+}
+
+/** After a filter, ranks run 1..N again, in the original rank order. */
+export function renumberBotlaneRanks<R extends { rank: number }>(rows: readonly R[]): R[] {
+  const order = [...rows].sort((a, b) => a.rank - b.rank)
+  const newRank = new Map(order.map((r, i) => [r, i + 1]))
+  return rows.map(r => ({ ...r, rank: newRank.get(r) ?? r.rank }))
 }

@@ -200,6 +200,63 @@
             </button>
           </div>
         </div>
+        <div v-if="tierListViewModel === 'botlaneDuoRank'">
+          <div class="mb-1 text-sm font-medium text-text">
+            {{ t('statisticsPage.filterRole') }}
+          </div>
+          <div
+            class="flex flex-wrap gap-1"
+            role="group"
+            :aria-label="t('statisticsPage.filterRole')"
+          >
+            <button
+              type="button"
+              class="stats-role-btn rounded p-0.5 transition-colors"
+              :class="botlaneDuoRoles.length === 0 ? 'bg-info/20' : 'bg-chrome hover:bg-white/10'"
+              :title="t('statisticsPage.allRoles')"
+              :aria-pressed="botlaneDuoRoles.length === 0"
+              @click="setBotlaneDuoRoles([])"
+            >
+              <img
+                src="/icons/roles/all-role.png"
+                :alt="t('statisticsPage.allRoles')"
+                class="h-3 w-3 object-contain"
+                :class="
+                  botlaneDuoRoles.length === 0
+                    ? 'saturate-110 opacity-100'
+                    : 'brightness-125 grayscale'
+                "
+                width="12"
+                height="12"
+              />
+            </button>
+            <button
+              v-for="r in DUO_ROLES"
+              :key="r"
+              type="button"
+              class="stats-role-btn rounded p-0.5 transition-colors"
+              :class="botlaneDuoRoles.includes(r) ? 'bg-info/20' : 'bg-chrome hover:bg-white/10'"
+              :title="statsRoleLabel(r)"
+              :aria-pressed="botlaneDuoRoles.includes(r)"
+              @click="setBotlaneDuoRoles(toggleDuoRole(botlaneDuoRoles, r))"
+            >
+              <img
+                loading="lazy"
+                decoding="async"
+                :src="statsRoleIconPath(r)"
+                :alt="statsRoleLabel(r)"
+                class="h-3 w-3 object-contain"
+                :class="
+                  botlaneDuoRoles.includes(r)
+                    ? 'saturate-110 opacity-100'
+                    : 'brightness-125 grayscale'
+                "
+                width="12"
+                height="12"
+              />
+            </button>
+          </div>
+        </div>
         <div
           v-if="tierListViewModel !== 'botlaneMatchups' && tierListViewModel !== 'botlaneDuoRank'"
         >
@@ -359,6 +416,13 @@ import { compareVersionsDesc, normalizeVersionToPrefix } from '~/utils/statistic
 import { progressionReferenceVersion } from '~/utils/statistics/progressionReference'
 import { displayedPatch } from '~/utils/statistics/championVersionQuery'
 import { riotLanguage } from '~/utils/riotLanguage'
+import {
+  DUO_ROLES,
+  parseDuoRolesQuery,
+  toggleDuoRole,
+  type DuoRole,
+} from '~/utils/statistics/duoTypes'
+import { statsRoleIconPath, statsRoleLabel } from '~/utils/statsRoleDisplay'
 import StatisticsFiltersPanel from '~/components/statistics/StatisticsFiltersPanel.vue'
 
 definePageMeta({
@@ -661,6 +725,9 @@ function fetchBotlanePayload(
   params.set('version', version)
   for (const t of statsDivisionFilter.value) params.append('rankTier', t)
   params.set('otp', statsOtpFilter.value)
+  if (endpoint === '/api/stats/botlane-duo-tierlist' && botlaneDuoRoles.value.length > 0) {
+    params.set('roles', botlaneDuoRoles.value.join(','))
+  }
   const q = params.toString() ? `?${params.toString()}` : ''
   const fetchOpts = {
     timeout: BOTLANE_STATS_TIMEOUT_MS,
@@ -675,6 +742,15 @@ function isBotlaneTierListView(vm: string): boolean {
 }
 
 const botlaneVsData = ref<BotlaneTierPayload>(null)
+/** Rôles du classement duo (`?duoRoles=`) : aucun = tous les duos, 1 = duos avec ce rôle, 2 = cette paire. */
+const botlaneDuoRoles = ref<DuoRole[]>([])
+
+function setBotlaneDuoRoles(next: DuoRole[]): void {
+  if (next.join() === botlaneDuoRoles.value.join()) return
+  botlaneDuoRoles.value = next
+  syncTierListStateToQuery()
+  loadActiveBotlanePanel().catch(() => undefined)
+}
 const botlaneRankingData = ref<BotlaneTierPayload>(null)
 const botlaneVsPending = ref(false)
 const botlaneRankingPending = ref(false)
@@ -805,6 +881,7 @@ function applyTierListStateFromQuery(): void {
   const displayRaw = queryFirst(route.query.display as string | string[] | null | undefined)
 
   isApplyingQueryState.value = true
+  botlaneDuoRoles.value = parseDuoRolesQuery(route.query)
   statsVersionFilter.value = versionRaw
   statsRoleFilter.value = roleRaw
   if (!rankTierSelectionsEqual(statsDivisionFilter.value, divisionsRaw)) {
@@ -869,9 +946,16 @@ function syncTierListStateToQuery(): void {
   } else if (tierList.tierListViewModel.value === 'botlaneDuoRank') {
     nextQuery.view = 'botlane-duos'
     delete nextQuery.botlaneMode
+    delete nextQuery.duoType
+    if (botlaneDuoRoles.value.length > 0) nextQuery.duoRoles = botlaneDuoRoles.value.join(',')
+    else delete nextQuery.duoRoles
   } else {
     delete nextQuery.view
     delete nextQuery.botlaneMode
+  }
+  if (tierList.tierListViewModel.value !== 'botlaneDuoRank') {
+    delete nextQuery.duoType
+    delete nextQuery.duoRoles
   }
 
   isSyncingQueryState.value = true
@@ -985,6 +1069,7 @@ onMounted(() => {
 // les refs à la lecture et écrit dans `.value` à l'affectation (v-model des onglets).
 const statisticsPageCtx = reactive({
   PAGE_SIZE_OPTIONS: tierList.PAGE_SIZE_OPTIONS,
+  botlaneDuoRoles,
   botlanePatchDeltaRefLabel,
   botlaneRankingData,
   botlaneRankingError,
@@ -1011,6 +1096,7 @@ const statisticsPageCtx = reactive({
   onTierListChartBarMove: tierList.onTierListChartBarMove,
   paginatedTierList: tierList.paginatedTierList,
   scaleMatchupScore: tierList.scaleMatchupScore,
+  setBotlaneDuoRoles,
   setTierListSort: tierList.setTierListSort,
   setTierListViewModel: tierList.setTierListViewModel,
   t,

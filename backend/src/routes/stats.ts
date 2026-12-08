@@ -20,6 +20,7 @@ import {
   getChampionMatchupsExportRows,
 } from '../services/StatsChampionMatchupsExtendedService.js'
 import { getChampionSynergyExtendedTable } from '../services/StatsChampionSynergyExtendedService.js'
+import { getDuoTierTable } from '../services/StatsDuoTierService.js'
 import { getDraftData } from '../services/StatsDraftService.js'
 import { draftVersions } from '../services/statsDraftPack.js'
 import {
@@ -88,7 +89,6 @@ import {
   getBalanceFramework,
 } from '../services/StatsBalanceService.js'
 import {
-  getBotlaneDuoOverallTierTable,
   getBotlaneDuoVsDuoTierTable,
 } from '../services/StatsBotlaneVsBotlaneService.js'
 import {
@@ -2024,7 +2024,7 @@ router.get('/botlane-vs-botlane', async (req: Request, res: Response) => {
   return res.json(payload)
 })
 
-/** GET /api/stats/botlane-duo-tierlist — allied botlane duo ranking (aggregated over all matchups). */
+/** GET /api/stats/botlane-duo-tierlist — duo ranking filtered by `roles` (0 = all pairs, 1 or 2 roles). */
 router.get('/botlane-duo-tierlist', async (req: Request, res: Response) => {
   res.set('Cache-Control', `public, max-age=${STATS_CACHE_MAX_AGE}`)
   const version = queryString(req.query.version)
@@ -2033,7 +2033,8 @@ router.get('/botlane-duo-tierlist', async (req: Request, res: Response) => {
   if (!version) {
     return res.status(400).json({ error: 'version query parameter is required' })
   }
-  const data = await getBotlaneDuoOverallTierTable(version, rankTier)
+  // roles = 0 à 2 rôles ; `duoType` (anciens liens) reste lu.
+  const data = await getDuoTierTable(version, rankTier, req.query.roles, req.query.duoType)
   const payload = data ?? { version: null, rankTier: null, rows: [] }
   if (otpMode !== 'oui' && payload.rows.length > 0) {
     const pickMap = await buildChampionPickratePercentMap(version, rankTier)

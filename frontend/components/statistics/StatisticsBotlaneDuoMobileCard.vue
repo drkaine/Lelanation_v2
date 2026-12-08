@@ -311,6 +311,15 @@ function formatGamesDelta(v: number): string {
           </span>
         </span>
       </div>
+      <div
+        v-if="row.synergyPp != null"
+        class="flex flex-wrap items-baseline justify-between gap-x-2"
+      >
+        <span>{{ t('statisticsPage.duoSynergy') }}</span>
+        <span class="tabular-nums" :class="deltaVsPeersClass(row.synergyPp)">
+          {{ fmtDeltaPp(row.synergyPp) }}
+        </span>
+      </div>
       <div class="flex flex-wrap items-baseline justify-between gap-x-2">
         <span>{{ t('statisticsPage.vsBotlaneDeltaShort') }}</span>
         <span class="tabular-nums" :class="deltaVsPeersClass(row.deltaVsPeersPp)">

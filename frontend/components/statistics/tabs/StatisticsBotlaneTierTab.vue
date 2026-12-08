@@ -13,6 +13,7 @@ import { getChampionImageUrl } from '~/utils/imageUrl'
 import { matchesChampionSearch } from '~/utils/multilingualEntitySearch'
 import {
   botlaneChampionIds,
+  renumberBotlaneRanks,
   sortBotlaneRows,
   tierLabelKey,
   withBotlaneMetrics,
@@ -20,6 +21,7 @@ import {
   type BotlaneSortKey,
 } from '~/utils/statistics/botlaneTierTable'
 import { useToggleSet } from '~/composables/useToggleSet'
+import { statsRoleIconPath, statsRoleLabel } from '~/utils/statsRoleDisplay'
 
 /** `vs`: duo against duo (matchups) — `duo`: duo ranking. */
 const props = defineProps<{ mode: BotlaneMode }>()
@@ -69,8 +71,10 @@ function championMatchesSearch(id: number): boolean {
 
 const filteredRows = computed(() => {
   const all = withBotlaneMetrics(rows.value)
-  if (!searchQ.value) return all
-  return all.filter(r => botlaneChampionIds(r, props.mode).some(championMatchesSearch))
+  const kept = searchQ.value
+    ? all.filter(r => botlaneChampionIds(r, props.mode).some(championMatchesSearch))
+    : all
+  return renumberBotlaneRanks(kept)
 })
 
 const { sortBy, sortDir, toggleSort, sortIcon } = useTableSort<BotlaneSortKey>({
@@ -120,6 +124,10 @@ function fmtPatchRank(v: number | undefined): string {
   return p.formatTierListPatchDeltaRank(v)
 }
 
+function duoRole(row: { roleA?: string; roleB?: string }, i: number): string | undefined {
+  return i === 0 ? row.roleA : row.roleB
+}
+
 function patchRankClass(v: number | undefined): string {
   if (v == null || !Number.isFinite(v)) return 'text-text/55'
   return p.tierListPatchDeltaRankClass(v)
@@ -131,6 +139,7 @@ const botlaneMobileSortOptions = computed<StatisticsMobileSortOption[]>(() => [
   { value: 'score', label: p.t('statisticsPage.tierListPbi') },
   { value: 'winrate', label: p.t('statisticsPage.winrate') },
   { value: 'delta', label: p.t('statisticsPage.vsBotlaneDeltaShort') },
+  ...(props.mode === 'duo' ? [{ value: 'synergy', label: p.t('statisticsPage.duoSynergy') }] : []),
   { value: 'pickrate', label: p.t('statisticsPage.tierListPickrate') },
   { value: 'games', label: p.t('statisticsPage.games') },
 ])
@@ -226,10 +235,25 @@ const botlaneMobileSortOptions = computed<StatisticsMobileSortOption[]>(() => [
             <button
               type="button"
               class="tier-list-lolalytics-th tier-list-lolalytics-th-all hidden w-12 shrink-0 items-center justify-center border-b border-black hover:bg-primary/25 sm:flex"
-              :title="p.t('statisticsPage.vsBotlaneDeltaTooltip')"
+              :title="
+                p.t(
+                  mode === 'duo'
+                    ? 'statisticsPage.duoDeltaTooltip'
+                    : 'statisticsPage.vsBotlaneDeltaTooltip'
+                )
+              "
               @click="toggleSort('delta')"
             >
               {{ p.t('statisticsPage.vsBotlaneDeltaShort') }}{{ sortIcon('delta') }}
+            </button>
+            <button
+              v-if="mode === 'duo'"
+              type="button"
+              class="tier-list-lolalytics-th tier-list-lolalytics-th-all flex w-14 shrink-0 items-center justify-center border-b border-black hover:bg-primary/25"
+              :title="p.t('statisticsPage.duoSynergyTooltip')"
+              @click="toggleSort('synergy')"
+            >
+              {{ p.t('statisticsPage.duoSynergy') }}{{ sortIcon('synergy') }}
             </button>
             <button
               type="button"
@@ -275,12 +299,21 @@ const botlaneMobileSortOptions = computed<StatisticsMobileSortOption[]>(() => [
               class="tier-list-lolalytics-td flex w-[120px] shrink-0 items-center justify-center gap-1 px-1 max-lg:w-[96px]"
             >
               <template v-if="p.gameVersion">
-                <template v-for="id in duo" :key="id">
+                <template v-for="(id, i) in duo" :key="id">
                   <StatisticsChampionDetailLink
                     v-if="p.championByKey(id)"
                     :champion-id="id"
-                    class="shrink-0"
+                    class="relative shrink-0"
                   >
+                    <img
+                      v-if="mode === 'duo' && duoRole(row, i)"
+                      :src="statsRoleIconPath(duoRole(row, i)!)"
+                      :alt="statsRoleLabel(duoRole(row, i)!)"
+                      :title="statsRoleLabel(duoRole(row, i)!)"
+                      class="absolute -bottom-1 -right-1 h-4 w-4 rounded-sm bg-black/80 p-px"
+                      width="16"
+                      height="16"
+                    />
                     <img
                       loading="lazy"
                       decoding="async"
@@ -342,6 +375,14 @@ const botlaneMobileSortOptions = computed<StatisticsMobileSortOption[]>(() => [
                 :title="p.t('statisticsPage.tierListPatchDeltaTitle', { ref: patchRefLabel })"
                 >{{ fmtPatchPp(row.patchRefDeltaVsPeersPp) }}</span
               >
+            </div>
+            <div
+              v-if="mode === 'duo'"
+              class="tier-list-lolalytics-td flex w-14 shrink-0 items-center justify-center text-[11px] tabular-nums"
+            >
+              <span :class="deltaVsPeersClass(row.synergyPp ?? null)">{{
+                fmtDeltaPp(row.synergyPp)
+              }}</span>
             </div>
             <div
               class="tier-list-lolalytics-td flex w-12 shrink-0 flex-col items-center justify-center gap-0 tabular-nums leading-tight text-text/80"
