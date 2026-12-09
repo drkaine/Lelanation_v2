@@ -40,6 +40,7 @@ frontend/public/data/community-dragon/
 
 # Frontend static YouTube data (copied from backend during sync)
 frontend/public/data/youtube/
+frontend/public/data/champions-lite.json
 
 # Frontend patch notes (scraped + copied from backend/data/patches)
 frontend/public/data/patch-notes/*
