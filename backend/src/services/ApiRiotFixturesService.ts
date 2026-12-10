@@ -102,10 +102,32 @@ async function fetchMatchIdsForPuuid(
   if (statusCode < 200 || statusCode >= 300) {
     throw new Error(`match_ids_http_${statusCode}`);
   }
-  if (!Array.isArray(body) || body.length === 0) {
-    throw new Error('match_ids_empty');
+  if (!Array.isArray(body)) {
+    throw new Error('match_ids_invalid');
   }
   return body.map((id) => String(id));
+}
+
+/**
+ * Premier joueur de la liste ayant des parties classées sur le patch.
+ * Juste après un nouveau patch, le n°1 Challenger peut ne pas encore avoir joué : on en essaie plusieurs.
+ */
+export async function findPuuidWithMatchIds(
+  puuids: readonly string[],
+  fetchIds: (puuid: string) => Promise<string[]>,
+  opts: { maxCandidates?: number; pauseMs?: number } = {},
+): Promise<{ puuid: string; matchIds: string[] }> {
+  const { maxCandidates = 10, pauseMs = 120 } = opts;
+  const candidates = puuids.map((p) => String(p ?? '').trim()).filter(Boolean).slice(0, maxCandidates);
+  if (candidates.length === 0) {
+    throw new Error('league_exp_missing_puuid');
+  }
+  for (const puuid of candidates) {
+    const matchIds = await fetchIds(puuid);
+    if (matchIds.length > 0) return { puuid, matchIds };
+    if (pauseMs > 0) await sleep(pauseMs);
+  }
+  throw new Error('match_ids_empty');
 }
 
 async function fetchMatch(matchId: string): Promise<MatchDto> {
@@ -188,14 +210,12 @@ export async function refreshApiRiotFixturesOnPatchChange(
   const leagueEntries = await fetchLeagueExpPage();
   await sleep(120);
 
-  const puuid = String(leagueEntries[0]?.puuid ?? '').trim();
-  if (!puuid) {
-    throw new Error('league_exp_missing_puuid');
-  }
-
   const endTime = Math.floor(Date.now() / 1000);
   const startTime = resolvePatchStartTimestamp(patch);
-  const matchIds = await fetchMatchIdsForPuuid(puuid, startTime, endTime);
+  const { puuid, matchIds } = await findPuuidWithMatchIds(
+    leagueEntries.map((entry) => String(entry.puuid ?? '')),
+    (candidate) => fetchMatchIdsForPuuid(candidate, startTime, endTime),
+  );
   await sleep(120);
 
   const matchId = await resolveMatchIdForPatch(matchIds, patch);
