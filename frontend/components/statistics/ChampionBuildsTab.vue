@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
+import StatsSkeleton from '~/components/statistics/StatsSkeleton.vue'
 import BuildGrid from '~/components/BuildDiscovery/BuildGrid.vue'
 import { useBuildDiscoveryStore } from '~/stores/BuildDiscoveryStore'
 import { championBuildsList } from '~/utils/statistics/championBuildsList'
@@ -36,7 +37,7 @@ onMounted(async () => {
         {{ t('statisticsPage.championBuildsCreate') }} →
       </NuxtLink>
     </div>
-    <p v-if="loading" class="text-sm text-text/60">{{ t('statisticsPage.loading') }}</p>
+    <StatsSkeleton v-if="loading" variant="text" />
     <p v-else-if="!builds.length" class="text-sm text-text/60">
       {{ t('statisticsPage.championBuildsEmpty', { champion: championName }) }}
     </p>

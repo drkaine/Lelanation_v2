@@ -5,7 +5,7 @@ import { queryRawUnsafe } from '../db/query.js'
 import { regionInSql, statsRegionsOr } from '../stats/statsRegion.js'
 import { isDatabaseConfigured } from '../db/query.js'
 import { toQueryStringArrayParam } from '../utils/statsFilters.js'
-import { matchVersionedAggFrom, normalizePatchMajorMinor } from './statsAggArchive.js'
+import { matchVersionedAggFrom, patchEqualsSql } from './statsAggArchive.js'
 import { sqlLiteral } from '../stats/sqlLiteral.js'
 
 export interface MatchupRow {
@@ -41,7 +41,7 @@ export async function getMatchupsByChampion(
       filters.push(`rank_tier IN (${ranks.map((r) => `'${sqlLiteral(r)}'`).join(',')})`)
     }
     if (pRole) filters.push(`role = '${sqlLiteral(pRole)}'`)
-    if (pVersion) filters.push(`game_version LIKE '${sqlLiteral(normalizePatchMajorMinor(pVersion))}%'`)
+    if (pVersion) filters.push(patchEqualsSql('game_version', [pVersion])!)
     const regionCond = regionInSql('region', pRegions)
     if (regionCond) filters.push(regionCond)
     const whereSql = filters.join(' AND ')

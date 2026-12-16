@@ -12,12 +12,12 @@ const { getTeamMiscStats, mergeDuoBans, mergeDuoPicks, mergeDuoRows, teamMiscPat
 const { runWithStatsRegion } = await import('../../../../src/stats/statsRegion.js');
 
 describe('teamMiscPatchSql', () => {
-  it('patch exact ou sous-version, échappé ; aucun = pas de filtre', () => {
+  it('patch exact, échappé ; aucun = pas de filtre', () => {
     expect(teamMiscPatchSql('m.patch', [])).toBeNull();
-    expect(teamMiscPatchSql('m.patch', ['16.1'])).toBe("(m.patch = '16.1' OR m.patch LIKE '16.1.%')");
+    expect(teamMiscPatchSql('m.patch', ['16.1'])).toBe("m.patch = '16.1'");
     expect(teamMiscPatchSql('m.patch', ["16.1'x"])).toContain("16.1''x");
     expect(teamMiscPatchSql('d.patch', ['16.1', '16.2'])).toBe(
-      "((d.patch = '16.1' OR d.patch LIKE '16.1.%') OR (d.patch = '16.2' OR d.patch LIKE '16.2.%'))"
+      "d.patch IN ('16.1','16.2')"
     );
   });
 });

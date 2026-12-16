@@ -3,6 +3,14 @@ import './redis/ensure-ready.js'
 import { installProcessErrorCapture } from './logging/errorCapture.js'
 import { recordProcessStart } from './monitoring/processFreshness.js'
 import express from 'express'
+import { redis } from './redis/client.js'
+import {
+  STATS_CACHE_REFRESH_HEADER,
+  createRedisStatsResponseStore,
+  createStatsPopularity,
+  createStatsResponseCache,
+} from './services/statsResponseCache.js'
+import { setupStatsPrewarm } from './cron/statsPrewarm.js'
 import compression from 'compression'
 import { createCorsMiddleware } from './utils/cors.js'
 import { createRateLimit } from './utils/httpRateLimit.js'
@@ -107,6 +115,25 @@ app.use('/api/builds', buildsRoutes)
 app.use('/api/admin', adminRoutes)
 app.use('/api/images', imageRoutes)
 app.use('/api/contact', contactRoutes)
+// Servir puis rafraîchir : réponse stats publique en cache Redis, rafraîchie en arrière-plan.
+async function refreshStatsUrl(url: string): Promise<void> {
+  const res = await fetch(`http://${HOST}:${PORT}${url}`, { headers: { [STATS_CACHE_REFRESH_HEADER]: '1' } })
+  await res.arrayBuffer()
+  if (!res.ok) throw new Error(`stats refresh ${res.status} ${url}`)
+}
+const statsPopularity = createStatsPopularity()
+if (process.env.STATS_RESPONSE_CACHE !== '0') {
+  app.use(
+    '/api/stats',
+    createStatsResponseCache({
+      store: createRedisStatsResponseStore(redis),
+      refresh: refreshStatsUrl,
+      popularity: statsPopularity,
+      freshMs: Number(process.env.STATS_RESPONSE_CACHE_FRESH_MS) || 5 * 60_000,
+      maxStaleMs: Number(process.env.STATS_RESPONSE_CACHE_MAX_STALE_MS) || 24 * 3600_000,
+    })
+  )
+}
 app.use('/api/stats', statsRoutes)
 app.use('/api/app', appRoutes)
 app.use('/api/share-builds', shareBuildsRoutes)
@@ -145,6 +172,7 @@ try {
   setupPollerSettingsSwitch()
   setupOtpRecompute()
   setupPatchInfographic()
+  if (process.env.STATS_RESPONSE_CACHE !== '0') setupStatsPrewarm(statsPopularity, refreshStatsUrl)
 } catch (error) {
   console.error('[Server] ❌ Failed to initialize cron jobs:', error)
   // Don't exit - server can still run without cron

@@ -1,6 +1,6 @@
 <template>
   <div class="space-y-2">
-    <div v-if="p.bansPending" class="text-text/70">{{ p.t('statisticsPage.loading') }}</div>
+    <StatsSkeleton v-if="p.bansPending" variant="table" />
     <div v-else-if="p.bansError" class="rounded border border-error bg-surface p-3 text-error">
       {{ p.bansError }}
     </div>
@@ -606,6 +606,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import StatsSkeleton from '~/components/statistics/StatsSkeleton.vue'
 import { isOneOf } from '~/utils/statistics/isOneOf'
 import { BANS_SORT_COLS } from '~/composables/statistics/useStatisticsBansTab'
 import {

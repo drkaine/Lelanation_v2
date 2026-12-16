@@ -16,7 +16,7 @@ test('comparePatchMajorMinor orders major.minor patches', () => {
 test('buildProgressionOldestOnlySql matches single patch only', () => {
   const sql = buildProgressionOldestOnlySql('ac', '16.11')
   assert.match(sql, /ac\.game_version = '16\.11'/)
-  assert.match(sql, /ac\.game_version LIKE '16\.11\.%'/)
+  assert.doesNotMatch(sql, /LIKE/)
   assert.doesNotMatch(sql, /16\.10/)
 })
 

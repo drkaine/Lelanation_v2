@@ -4,7 +4,7 @@
  */
 import { isDatabaseConfigured, queryRawUnsafe } from '../db/query.js';
 import { RegionScopedMap, regionCacheKey, regionSqlConditions } from '../stats/statsRegion.js';
-import { sqlLiteral } from '../stats/sqlLiteral.js';
+import { patchEqualsSql } from '../stats/statsPatchQuery.js';
 import { toQueryStringArrayParam } from '../utils/statsFilters.js';
 
 /** Côté de la carte : team_id 100 = bleu, 200 = rouge. */
@@ -137,14 +137,9 @@ const inflight = new Map<string, Promise<Omit<TeamMiscStats, 'afk' | 'afkPending
 const afkCache = new Map<string, { rows: TeamMiscAfkRow[]; expiresAt: number }>();
 const afkInflight = new Set<string>();
 
-/** Patchs demandés (16.1 couvre aussi 16.1.x) ; aucun = pas de filtre. */
+/** Patchs demandés (égalité exacte, stockés en major.minor) ; aucun = pas de filtre. */
 export function teamMiscPatchSql(column: string, versions: readonly string[]): string | null {
-  if (versions.length === 0) return null;
-  const parts = versions.map((v) => {
-    const p = sqlLiteral(v.trim());
-    return `(${column} = '${p}' OR ${column} LIKE '${p}.%')`;
-  });
-  return parts.length === 1 ? parts[0]! : `(${parts.join(' OR ')})`;
+  return patchEqualsSql(column, versions);
 }
 
 function roleRank(role: string): number {

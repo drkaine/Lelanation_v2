@@ -2786,7 +2786,9 @@
     "draftPatches": "Patchs",
     "draftCross": "Winrates croisés",
     "draftCrossMatchups": "Vous ↓ contre eux →",
-    "draftCrossDuos": "Duos"
+    "draftCrossDuos": "Duos",
+    "draftCrossAnyRole": "Pas assez de parties à ces rôles : winrate tous rôles confondus",
+    "draftCrossGames": "{n} parties"
   },
   "stats": {
     "title": "Statistiques",

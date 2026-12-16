@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import StatsSkeleton from '~/components/statistics/StatsSkeleton.vue'
 import {
   VISION_ROLE_QUICK,
   VISION_TABLE_COLUMNS,
@@ -130,7 +131,7 @@ const visionPageSize = computed({
         </button>
       </div>
     </div>
-    <div v-if="p.visionPending" class="text-text/70">{{ p.t('statisticsPage.loading') }}</div>
+    <StatsSkeleton v-if="p.visionPending" variant="table" />
     <div v-else-if="p.visionError" class="rounded border border-error bg-surface p-3 text-error">
       {{ p.visionError }}
     </div>

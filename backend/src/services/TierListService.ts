@@ -8,7 +8,7 @@ import { queryRawUnsafe } from '../db/query.js'
 import { RegionScopedMap, regionSqlConditions } from '../stats/statsRegion.js'
 import { bansPerChampionFromMvRows, type MvBanSliceRow } from '../utils/statsMvBanAggregate.js'
 import { isDatabaseConfigured } from '../db/query.js'
-import { matchVersionedAggFrom, normalizePatchMajorMinor, sqlAggUnionAllLiveAndArchives } from './statsAggArchive.js'
+import { matchVersionedAggFrom, patchEqualsSql, sqlAggUnionAllLiveAndArchives } from './statsAggArchive.js'
 import { normalizeStatsRoleForBanner, statsRoleSqlLiteral } from '../utils/statsFilters.js'
 import { buildChampionMatchupLaneSumSelect, type LaneSumRow } from './championMatchupLaneProfile.js'
 import {
@@ -278,9 +278,7 @@ async function fetchBanTotalsByChampion(
 
     banFilters.push(...regionSqlConditions('bb'))
     if (patch) {
-      banFilters.push(
-        `bb.game_version LIKE '${sqlLiteral(normalizePatchMajorMinor(patch))}%'`
-      )
+      banFilters.push(patchEqualsSql('bb.game_version', [patch])!)
     }
 
     const bannerRole = normalizeStatsRoleForBanner(roleFilter)
@@ -338,7 +336,7 @@ async function fetchRoleRows(
     const rf = sqlLiteral(String(rankFilter).toUpperCase())
     filters.push(`rank_tier = '${rf}'`)
   }
-  if (patch) filters.push(`game_version LIKE '${sqlLiteral(normalizePatchMajorMinor(patch))}%'`)
+  if (patch) filters.push(patchEqualsSql('game_version', [patch])!)
   filters.push(...regionSqlConditions(''))
   const whereSql = filters.length > 0 ? filters.join(' AND ') : '1=1'
 

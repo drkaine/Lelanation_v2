@@ -79,6 +79,10 @@ export interface DraftIndex {
   champion: Map<string, Stat>
   ally: Map<string, Stat>
   enemy: Map<string, Stat>
+  /** Duos tous rôles confondus (`a:b`, symétrique). */
+  allyAnyRole: Map<string, Stat>
+  /** Duels tous rôles confondus (`a:b`, du point de vue de `a`). */
+  enemyAnyRole: Map<string, Stat>
   /** Champions joués par rôle, triés par parties décroissantes. */
   byRole: { championId: number; games: number; wins: number }[][]
 }
@@ -99,7 +103,29 @@ export function buildDraftIndex(payload: DraftPayload): DraftIndex {
     for (const [a, ra, b, rb, games, wins] of rows) m.set(pk(a, ra, b, rb), { games, wins })
     return m
   }
-  return { payload, champion, ally: pairs(payload.allies), enemy: pairs(payload.enemies), byRole }
+  return {
+    payload,
+    champion,
+    ally: pairs(payload.allies),
+    enemy: pairs(payload.enemies),
+    allyAnyRole: anyRolePairs(payload.allies, false),
+    enemyAnyRole: anyRolePairs(payload.enemies, true),
+    byRole,
+  }
+}
+
+/** Somme des paires sur toutes les combinaisons de rôles ; `opposed` : victoires de `b` = parties − victoires de `a`. */
+function anyRolePairs(rows: DraftPairTuple[], opposed: boolean): Map<string, Stat> {
+  const m = new Map<string, Stat>()
+  const add = (key: string, games: number, wins: number) => {
+    const cur = m.get(key) ?? { games: 0, wins: 0 }
+    m.set(key, { games: cur.games + games, wins: cur.wins + wins })
+  }
+  for (const [a, , b, , games, wins] of rows) {
+    add(`${a}:${b}`, games, wins)
+    add(`${b}:${a}`, games, opposed ? games - wins : wins)
+  }
+  return m
 }
 
 export function championWinrate(idx: DraftIndex, championId: number, role: number): number {
@@ -309,6 +335,8 @@ export interface DraftCrossCell {
   games: number
   /** Winrate brut du premier champion (ligne) ; null sans partie. */
   winrate: number | null
+  /** Aucune donnée aux rôles exacts : stat tous rôles confondus. */
+  anyRole?: true
 }
 
 export interface DraftCross {
@@ -323,6 +351,10 @@ export interface DraftCross {
 const cell = (s: Stat | null): DraftCrossCell =>
   s && s.games > 0 ? { games: s.games, winrate: s.wins / s.games } : { games: 0, winrate: null }
 
+/** Stat aux rôles exacts, sinon repli tous rôles confondus (marqué `anyRole`). */
+const cellOrAnyRole = (exact: Stat | null, any: Stat | undefined): DraftCrossCell =>
+  exact || !any?.games ? cell(exact) : { ...cell(any), anyRole: true }
+
 /** Winrates croisés des picks posés ; null quand un des deux slots est vide. */
 export function crossWinrates(
   idx: DraftIndex,
@@ -336,13 +368,17 @@ export function crossWinrates(
     grid((i, j) => {
       const a = team[i]
       const b = team[j]
-      return a == null || b == null || i === j ? null : cell(allyStat(idx, a, i, b, j))
+      return a == null || b == null || i === j
+        ? null
+        : cellOrAnyRole(allyStat(idx, a, i, b, j), idx.allyAnyRole.get(`${a}:${b}`))
     })
   return {
     matchups: grid((i, j) => {
       const a = draft.ally[i]
       const e = draft.enemy[j]
-      return a == null || e == null ? null : cell(enemyStat(idx, a, i, e, j))
+      return a == null || e == null
+        ? null
+        : cellOrAnyRole(enemyStat(idx, a, i, e, j), idx.enemyAnyRole.get(`${a}:${e}`))
     }),
     synergies: duo(draft.ally),
     enemySynergies: duo(draft.enemy),

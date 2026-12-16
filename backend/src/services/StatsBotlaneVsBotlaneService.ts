@@ -5,10 +5,9 @@
 import { queryRawUnsafe, isDatabaseConfigured } from '../db/query.js'
 import { regionSqlConditions } from '../stats/statsRegion.js'
 import { toQueryStringArrayParam } from '../utils/statsFilters.js'
-import { matchVersionedAggFrom, normalizePatchMajorMinor } from './statsAggArchive.js'
+import { matchVersionedAggFrom, patchEqualsSql } from './statsAggArchive.js'
 import { deltaToMatchupBaseScore } from './MatchupTierService.js'
 import { assignTiersFromNotes, type LolalyticsTier } from './tierListAssign.js'
-import { sqlLiteral } from '../stats/sqlLiteral.js'
 import { getStatsLimits } from './StatsLimitsService.js'
 
 export type BotlaneVsTier = LolalyticsTier
@@ -24,13 +23,8 @@ function buildBdMatchCond(version?: string | string[] | null, rankTier?: string 
   const ranks = toQueryStringArrayParam(rankTier)
     .map((r) => r.toUpperCase())
     .filter((r) => r && r !== 'ALL' && r !== '*')
-  if (versions.length === 1) {
-    parts.push(
-      `bd.game_version LIKE '${sqlLiteral(normalizePatchMajorMinor(versions[0]!))}%'`,
-    )
-  } else if (versions.length > 1) {
-    parts.push(`bd.game_version IN (${versions.map((v) => `'${sqlLiteral(v)}'`).join(',')})`)
-  }
+  const patchSql = patchEqualsSql('bd.game_version', versions)
+  if (patchSql) parts.push(patchSql)
   if (ranks.length === 1) parts.push(`bd.rank_tier = '${ranks[0]}'`)
   else if (ranks.length > 1) parts.push(`bd.rank_tier IN (${ranks.map((r) => `'${r}'`).join(',')})`)
   parts.push(...regionSqlConditions('bd'))

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import StatsSkeleton from '~/components/statistics/StatsSkeleton.vue'
 import { useChampionsStore } from '~/stores/ChampionsStore'
 import { getChampionImageUrl } from '~/utils/imageUrl'
 import { statsRoleIconPath, statsRoleLabel } from '~/utils/statsRoleDisplay'
@@ -307,7 +308,7 @@ function toggleCard(row: SynergyExtRow): void {
 
 <template>
   <div class="champion-synergy-tab">
-    <div v-if="pending" class="py-6 text-text/70">{{ t('statisticsPage.loading') }}</div>
+    <StatsSkeleton v-if="pending" variant="table" />
     <div v-else-if="error" class="py-2 text-sm text-error">{{ error }}</div>
     <div v-else-if="!rows.length" class="py-4 text-text/70">{{ t('statisticsPage.noData') }}</div>
     <div v-else class="space-y-1.5">

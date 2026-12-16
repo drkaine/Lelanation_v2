@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import StatsSkeleton from '~/components/statistics/StatsSkeleton.vue'
 import type { DailyTrendSnapshotPoint } from '~/composables/statistics/useStatisticsDailyTrendCharts'
 import { statsRoleIconPath, statsRoleLabel } from '~/utils/statsRoleDisplay'
 
@@ -92,7 +93,7 @@ function rolePanelTitle(role: string): string {
       {{ t('statisticsPage.itemStatsWinrateByDivisionTitle') }}
     </h2>
 
-    <div v-if="pending" class="py-4 text-text/70">{{ t('statisticsPage.loading') }}</div>
+    <StatsSkeleton v-if="pending" variant="chart" />
     <p v-else-if="error" class="py-2 text-sm text-error">{{ error }}</p>
     <p v-else-if="!hasAnyData" class="statistics-empty-panel p-4">
       {{ t('statisticsPage.itemStatsBreakdownEmpty') }}

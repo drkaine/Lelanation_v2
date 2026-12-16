@@ -234,8 +234,15 @@
                       rounded="sm"
                     />
                     <span class="flex-1" />
-                    <span :class="['draft-delta', `is-${cellTone(d.cell)}`]">
-                      {{ d.cell.winrate != null ? formatDraftPercent(d.cell.winrate) : '—' }}
+                    <span
+                      :class="[
+                        'draft-delta',
+                        `is-${cellTone(d.cell)}`,
+                        { 'is-any-role': d.cell.anyRole },
+                      ]"
+                      :title="d.cell.anyRole ? t('statisticsPage.draftCrossAnyRole') : undefined"
+                    >
+                      {{ formatDraftCrossCell(d.cell) }}
                     </span>
                   </li>
                   <li v-if="side.duos.length === 0" class="text-xs text-text/50">—</li>
@@ -301,104 +308,122 @@
               </section>
             </div>
 
-            <!-- Winrates croisés -->
-            <section
-              v-if="hasCross"
-              class="statistics-panel-surface flex flex-col gap-3 rounded p-3"
+            <!-- Winrates croisés + ce qui pèse : une section, côte à côte sur PC -->
+            <div
+              v-if="hasCross || evaluation.contributions.length"
+              class="statistics-panel-surface grid gap-4 rounded p-3 lg:grid-cols-2"
             >
-              <h2 class="text-sm font-semibold text-[var(--color-gold-100)]">
-                {{ t('statisticsPage.draftCross') }}
-              </h2>
-              <div class="overflow-x-auto">
-                <table class="draft-cross">
-                  <caption class="sr-only">
-                    {{
-                      t('statisticsPage.draftCrossMatchups')
-                    }}
-                  </caption>
-                  <thead>
-                    <tr>
-                      <th scope="col" class="text-left text-xs text-text/60">
-                        {{ t('statisticsPage.draftCrossMatchups') }}
-                      </th>
-                      <th v-for="e in enemyPicks" :key="e.role" scope="col">
-                        <ChampionPortrait
-                          :src="championImage(e.championId)"
-                          :champion-id="e.championId"
-                          :champion-name="championName(e.championId)"
-                          :size="28"
-                          rounded="sm"
-                        />
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr v-for="a in allyPicks" :key="a.role">
-                      <th scope="row">
-                        <div class="flex items-center gap-2">
+              <section v-if="hasCross" class="flex min-w-0 flex-col gap-3">
+                <h2 class="text-sm font-semibold text-[var(--color-gold-100)]">
+                  {{ t('statisticsPage.draftCross') }}
+                </h2>
+                <div class="overflow-x-auto">
+                  <table class="draft-cross">
+                    <caption class="sr-only">
+                      {{
+                        t('statisticsPage.draftCrossMatchups')
+                      }}
+                    </caption>
+                    <thead>
+                      <tr>
+                        <th scope="col" class="text-left text-xs text-text/60">
+                          {{ t('statisticsPage.draftCrossMatchups') }}
+                        </th>
+                        <th v-for="e in enemyPicks" :key="e.role" scope="col">
                           <ChampionPortrait
-                            :src="championImage(a.championId)"
-                            :champion-id="a.championId"
-                            :champion-name="championName(a.championId)"
+                            :src="championImage(e.championId)"
+                            :champion-id="e.championId"
+                            :champion-name="championName(e.championId)"
                             :size="28"
                             rounded="sm"
                           />
-                        </div>
-                      </th>
-                      <td
-                        v-for="e in enemyPicks"
-                        :key="e.role"
-                        :class="[
-                          'draft-cross-cell',
-                          `is-${cellTone(cross.matchups[a.role]?.[e.role])}`,
-                        ]"
-                        :title="`${championName(a.championId)} vs ${championName(e.championId)}`"
-                      >
-                        <template v-if="cross.matchups[a.role]?.[e.role]?.winrate != null">
-                          <span class="block font-semibold">{{
-                            formatDraftPercent(cross.matchups[a.role]![e.role]!.winrate!)
-                          }}</span>
-                        </template>
-                        <span v-else class="text-text/40">—</span>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </section>
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr v-for="a in allyPicks" :key="a.role">
+                        <th scope="row">
+                          <div class="flex items-center gap-2">
+                            <ChampionPortrait
+                              :src="championImage(a.championId)"
+                              :champion-id="a.championId"
+                              :champion-name="championName(a.championId)"
+                              :size="28"
+                              rounded="sm"
+                            />
+                          </div>
+                        </th>
+                        <td
+                          v-for="e in enemyPicks"
+                          :key="e.role"
+                          :class="[
+                            'draft-cross-cell',
+                            `is-${cellTone(cross.matchups[a.role]?.[e.role])}`,
+                            { 'is-any-role': cross.matchups[a.role]?.[e.role]?.anyRole },
+                          ]"
+                          :title="
+                            crossCellTitle(
+                              a.championId,
+                              e.championId,
+                              cross.matchups[a.role]?.[e.role]
+                            )
+                          "
+                        >
+                          <span
+                            :class="
+                              cross.matchups[a.role]?.[e.role]?.winrate != null
+                                ? 'block font-semibold'
+                                : 'text-text/40'
+                            "
+                            >{{ formatDraftCrossCell(cross.matchups[a.role]?.[e.role]) }}</span
+                          >
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <p v-if="crossHasAnyRole" class="text-xs text-text/60">
+                  ≈ {{ t('statisticsPage.draftCrossAnyRole') }}
+                </p>
+              </section>
 
-            <!-- Détail -->
-            <section
-              v-if="evaluation.contributions.length"
-              class="statistics-panel-surface flex flex-col gap-2 rounded p-3"
-            >
-              <h2 class="text-sm font-semibold text-[var(--color-gold-100)]">
-                {{ t('statisticsPage.draftBreakdown') }}
-              </h2>
-              <ul class="grid gap-1 md:grid-cols-2">
-                <li
-                  v-for="(c, i) in evaluation.contributions.slice(0, 16)"
-                  :key="i"
-                  class="draft-row"
+              <section
+                v-if="evaluation.contributions.length"
+                :class="['flex min-w-0 flex-col gap-2', { 'lg:col-span-2': !hasCross }]"
+              >
+                <h2 class="text-sm font-semibold text-[var(--color-gold-100)]">
+                  {{ t('statisticsPage.draftBreakdown') }}
+                </h2>
+                <ul
+                  :class="[
+                    'grid gap-1 md:grid-cols-2',
+                    { 'lg:grid-cols-1 2xl:grid-cols-2': hasCross },
+                  ]"
                 >
-                  <span class="draft-kind">{{ kindLabel(c.kind) }}</span>
-                  <ChampionPortrait
-                    v-for="p in c.picks"
-                    :key="`${p.championId}-${p.role}`"
-                    :src="championImage(p.championId)"
-                    :champion-id="p.championId"
-                    :champion-name="championName(p.championId)"
-                    :size="24"
-                    rounded="sm"
-                  />
-                  <span class="flex-1" />
-                  <span class="text-xs text-text/50">{{ formatDraftPercent(c.winrate) }}</span>
-                  <span :class="['draft-delta', `is-${draftDeltaTone(c.delta)}`]">{{
-                    formatDraftDelta(c.delta)
-                  }}</span>
-                </li>
-              </ul>
-            </section>
+                  <li
+                    v-for="(c, i) in evaluation.contributions.slice(0, 16)"
+                    :key="i"
+                    class="draft-row"
+                  >
+                    <span class="draft-kind">{{ kindLabel(c.kind) }}</span>
+                    <ChampionPortrait
+                      v-for="p in c.picks"
+                      :key="`${p.championId}-${p.role}`"
+                      :src="championImage(p.championId)"
+                      :champion-id="p.championId"
+                      :champion-name="championName(p.championId)"
+                      :size="24"
+                      rounded="sm"
+                    />
+                    <span class="flex-1" />
+                    <span class="text-xs text-text/50">{{ formatDraftPercent(c.winrate) }}</span>
+                    <span :class="['draft-delta', `is-${draftDeltaTone(c.delta)}`]">{{
+                      formatDraftDelta(c.delta)
+                    }}</span>
+                  </li>
+                </ul>
+              </section>
+            </div>
           </template>
         </div>
       </template>
@@ -414,6 +439,7 @@ import ChampionPortrait from '~/components/statistics/ChampionPortrait.vue'
 import StatisticsFiltersPanel from '~/components/statistics/StatisticsFiltersPanel.vue'
 import { RANK_TIERS } from '~/utils/rankTiers'
 import { statsFetch } from '~/utils/statsFetch'
+import { normalizeDraftPayload } from '~/utils/draft/draftColumns'
 import { apiUrl } from '~/utils/apiUrl'
 import { statsRoleIconPath, statsRoleLabel } from '~/utils/statsRoleDisplay'
 import { getChampionImageUrl } from '~/utils/imageUrl'
@@ -431,16 +457,21 @@ import {
   suggestPicks,
   type DraftCrossCell,
   type DraftIndex,
-  type DraftPayload,
   type DraftSlot,
   type DraftState,
   type DraftTeam,
 } from '~/utils/draft/draftModel'
 import { draftFromQuery, draftToQuery } from '~/utils/draft/draftQuery'
-import { draftDeltaTone, formatDraftDelta, formatDraftPercent } from '~/utils/draft/draftFormat'
+import {
+  draftDeltaTone,
+  formatDraftCrossCell,
+  formatDraftDelta,
+  formatDraftPercent,
+} from '~/utils/draft/draftFormat'
 import {
   draftApiQuery,
   draftFiltersQuery,
+  draftVersionList,
   parseDraftList,
   toggleDraftValue,
 } from '~/utils/draft/draftFilters'
@@ -547,6 +578,9 @@ const duoSides = computed(() => [
   { team: 'enemy' as const, duos: duosOf(enemyPicks.value, cross.value.enemySynergies) },
 ])
 const hasCross = computed(() => allyPicks.value.length > 0 && enemyPicks.value.length > 0)
+const crossHasAnyRole = computed(() => cross.value.matchups.flat().some(c => c?.anyRole))
+const crossCellTitle = (a: number, e: number, c: DraftCrossCell | null | undefined) =>
+  `${championName(a)} vs ${championName(e)}${c?.games ? ` · ${t('statisticsPage.draftCrossGames', { n: c.games })}` : ''}${c?.anyRole ? ` · ${t('statisticsPage.draftCrossAnyRole')}` : ''}`
 const cellTone = (c: DraftCrossCell | null | undefined) =>
   c?.winrate == null ? 'neutral' : draftDeltaTone(c.winrate - 0.5)
 
@@ -628,8 +662,10 @@ async function loadDraft() {
   error.value = false
   try {
     const query = draftApiQuery({ patches: patches.value, ranks: ranks.value })
-    const payload = await statsFetch<DraftPayload>(apiUrl(`/api/stats/draft?${query}`))
-    index.value = buildDraftIndex(payload)
+    const payload = await statsFetch<Parameters<typeof normalizeDraftPayload>[0]>(
+      apiUrl(`/api/stats/draft?${query}`)
+    )
+    index.value = buildDraftIndex(normalizeDraftPayload(payload))
   } catch {
     error.value = true
   } finally {
@@ -645,7 +681,7 @@ onMounted(async () => {
     const res = await statsFetch<{ versions: { version: string; matchCount: number }[] }>(
       apiUrl('/api/stats/versions-with-matches')
     )
-    versions.value = res.versions.map(v => v.version)
+    versions.value = draftVersionList(res.versions)
   } catch {
     error.value = true
   }
@@ -716,6 +752,11 @@ onMounted(async () => {
 }
 .draft-cross-cell.is-bad {
   background: rgb(239 68 68 / 0.18);
+}
+.draft-cross-cell.is-any-role,
+.draft-delta.is-any-role {
+  font-style: italic;
+  opacity: 0.75;
 }
 .draft-cell {
   box-shadow: -1px -1px 0 0 var(--card-border-color-soft-default, rgb(255 255 255 / 0.08));

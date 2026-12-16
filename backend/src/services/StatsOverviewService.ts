@@ -29,6 +29,7 @@ import {
   listDistinctPatchVersions,
   matchVersionedAggFrom,
   normalizePatchMajorMinor,
+  patchEqualsSql,
   progressionHasComparableSinceRange,
   sqlAggUnionAllLiveAndArchives,
 } from './statsAggArchive.js'
@@ -575,16 +576,8 @@ async function loadTeamCoreFallbackFromIngest(
   if (!(await ingestTeamLeanTablesExist())) return new Map()
   const versions = toQueryStringArrayParam(version)
   const cond: string[] = ['1=1']
-  if (versions.length === 1) {
-    const patch = sqlLiteral(normalizePatchMajorMinor(versions[0]!))
-    cond.push(`(m.patch = '${patch}' OR m.patch LIKE '${patch}.%')`)
-  } else if (versions.length > 1) {
-    const parts = versions.map((v) => {
-      const patch = sqlLiteral(normalizePatchMajorMinor(v))
-      return `(m.patch = '${patch}' OR m.patch LIKE '${patch}.%')`
-    })
-    cond.push(`(${parts.join(' OR ')})`)
-  }
+  const patchSql = patchEqualsSql('m.patch', versions)
+  if (patchSql) cond.push(patchSql)
   const rows = await queryRawUnsafe<
     Array<{
       team_num: number
@@ -703,16 +696,8 @@ async function loadSurrenderBySideCounts(
       try {
         const versions = toQueryStringArrayParam(version)
         const condMatch: string[] = ['1=1']
-        if (versions.length === 1) {
-          const patch = sqlLiteral(normalizePatchMajorMinor(versions[0]!))
-          condMatch.push(`(m.patch = '${patch}' OR m.patch LIKE '${patch}.%')`)
-        } else if (versions.length > 1) {
-          const parts = versions.map((v) => {
-            const patch = sqlLiteral(normalizePatchMajorMinor(v))
-            return `(m.patch = '${patch}' OR m.patch LIKE '${patch}.%')`
-          })
-          condMatch.push(`(${parts.join(' OR ')})`)
-        }
+        const patchSql = patchEqualsSql('m.patch', versions)
+        if (patchSql) condMatch.push(patchSql)
         const normalizedRows = await queryRawUnsafe<
           Array<{ team_num: number; early_cnt: bigint; surrender_cnt: bigint }>
         >(`
@@ -2693,15 +2678,8 @@ function buildIngestMatchPlayerWhereSql(
 ): string {
   const parts: string[] = []
   const versions = toQueryStringArrayParam(version)
-  if (versions.length === 1) {
-    parts.push(
-      `im.game_version LIKE '${sqlLiteral(normalizePatchMajorMinor(versions[0]!))}%'`
-    )
-  } else if (versions.length > 1) {
-    parts.push(
-      `im.game_version IN (${versions.map((v) => `'${sqlLiteral(String(v))}'`).join(',')})`
-    )
-  }
+  const patchSql = patchEqualsSql('im.game_version', versions)
+  if (patchSql) parts.push(patchSql)
   parts.push(...buildRankTierSqlConditions('im', rankTier))
   const roleNorm = role != null && role !== '' ? String(role).trim().toUpperCase() : null
   if (roleNorm) parts.push(`imp.role = '${sqlLiteral(roleNorm)}'`)
@@ -2946,10 +2924,6 @@ function minGamesPerChampForProgressionSlice(totalGamesInSlice: number): number 
   if (n >= 15_000) return 10
   if (n >= 3_000) return 5
   return 2
-}
-
-function escapeSqlLikePrefix(v: string): string {
-  return sqlLiteral(v)
 }
 
 function progressionSinceCap(
@@ -3480,7 +3454,7 @@ function buildObjectiveHistogramWhere(
 ): string {
   const conditions = ['1=1']
   if (pVersion) {
-    conditions.push(`oh.game_version LIKE '${escapeSqlLikePrefix(normalizePatchMajorMinor(pVersion))}%'`)
+    conditions.push(patchEqualsSql('oh.game_version', [pVersion])!)
   }
   conditions.push(...buildRankTierSqlConditions('oh', rankTier))
   return conditions.join(' AND ')

@@ -15,6 +15,7 @@ function resolveStatistiquesDatabaseUrl(): string {
 import { drizzle } from 'drizzle-orm/node-postgres'
 import pg from 'pg'
 import * as statistiquesSchema from './statistiquesSchema.js'
+import { statistiquesSessionOptions } from './statistiquesSessionOptions.js'
 
 const globalKey = Symbol.for('lelanation.statistiquesDrizzle')
 
@@ -23,7 +24,11 @@ type StatistiquesDb = ReturnType<typeof drizzle<typeof statistiquesSchema>>
 const poolMax = Math.max(1, Math.min(20, parseInt(process.env.DRIZZLE_STATISTIQUES_POOL_MAX ?? '5', 10) || 5))
 
 function createPool(): pg.Pool {
-  return new pg.Pool({ connectionString: resolveStatistiquesDatabaseUrl(), max: poolMax })
+  return new pg.Pool({
+    connectionString: resolveStatistiquesDatabaseUrl(),
+    max: poolMax,
+    options: statistiquesSessionOptions(),
+  })
 }
 
 let pool: pg.Pool | undefined

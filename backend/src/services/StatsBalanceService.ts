@@ -1,7 +1,7 @@
 import { queryRawUnsafe, isDatabaseConfigured } from '../db/query.js'
 import { regionSqlConditions } from '../stats/statsRegion.js'
 import { readBalanceRules, type BalanceLevelKey, type BalanceRulesConfig } from './BalanceRulesService.js'
-import { matchVersionedAggFrom, normalizePatchMajorMinor, sqlAggUnionAllLiveAndArchives } from './statsAggArchive.js'
+import { matchVersionedAggFrom, patchEqualsSql, sqlAggUnionAllLiveAndArchives } from './statsAggArchive.js'
 import {
   normalizeStatsRoleForBanner,
   normalizeStatsRoleForChampion,
@@ -250,12 +250,12 @@ async function buildPatchSnapshot(
   const roleSql = roleFilter
     ? `AND role = '${statsRoleSqlLiteral(roleFilter.championSql)}'`
     : ''
-  const patchLike = `${sqlLiteral(normalizePatchMajorMinor(patch))}%`
+  const patchWhere = patchEqualsSql('game_version', [patch]) ?? 'FALSE'
   const regionAnd = regionSqlConditions('').map((c) => `AND ${c}`).join(' ')
   const coreRowsEffective = await queryRawUnsafe<CoreRow[]>(`
       SELECT champion_id, rank_tier, role, count_game, count_win
       FROM ${coreFrom}
-      WHERE game_version LIKE '${patchLike}'
+      WHERE ${patchWhere}
         AND rank_tier IN (${tiersSql})
         ${regionAnd}
         ${roleSql}
@@ -267,7 +267,7 @@ async function buildPatchSnapshot(
   const banRowsEffective = await queryRawUnsafe<BanRow[]>(`
       SELECT banned_champion_id, rank_tier, banner_role_norm, ban_count
       FROM ${bansFrom}
-      WHERE game_version LIKE '${patchLike}'
+      WHERE ${patchWhere}
         AND rank_tier IN (${tiersSql})
         ${regionAnd}
         ${banRoleSql}

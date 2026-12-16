@@ -1,8 +1,6 @@
 <template>
   <div class="champion-misc-tab">
-    <div v-if="pending" class="text-sm text-text/70">
-      {{ t('statisticsPage.loading') }}
-    </div>
+    <StatsSkeleton v-if="pending" variant="table" />
     <div v-else-if="!hasData" class="statistics-empty-panel p-4">
       {{ t('statisticsPage.championMiscEmpty') }}
     </div>
@@ -54,6 +52,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import StatsSkeleton from '~/components/statistics/StatsSkeleton.vue'
 import { damageSplit, healingBars } from '~/utils/statistics/healDamageView'
 
 export type ChampionMiscMetric = { key: string; avgPerGame: number }

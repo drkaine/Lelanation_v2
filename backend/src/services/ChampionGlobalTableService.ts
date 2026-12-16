@@ -12,7 +12,7 @@ import {
   statsRoleSqlLiteral,
   toQueryStringArrayParam,
 } from '../utils/statsFilters.js'
-import { matchVersionedAggFrom, normalizePatchMajorMinor, sqlAggUnionAllLiveAndArchives } from './statsAggArchive.js'
+import { matchVersionedAggFrom, patchEqualsSql, sqlAggUnionAllLiveAndArchives } from './statsAggArchive.js'
 import { sqlLiteral } from '../stats/sqlLiteral.js'
 
 /** WHERE pour tables partitionnées champion_* (patch → game_version dans les fragments agg). */
@@ -66,10 +66,8 @@ export function buildRawMatchCond(
 ): string {
   const parts: string[] = []
   const versions = toQueryStringArrayParam(version)
-  if (versions.length === 1)
-    parts.push(`m.game_version LIKE '${sqlLiteral(normalizePatchMajorMinor(versions[0]!))}%'`)
-  else if (versions.length > 1)
-    parts.push(`m.game_version IN (${versions.map((v) => `'${sqlLiteral(v)}'`).join(',')})`)
+  const patchSql = patchEqualsSql('m.game_version', versions)
+  if (patchSql) parts.push(patchSql)
   parts.push(...buildRankTierSqlConditions('m', rankTier))
   return parts.length > 0 ? parts.join(' AND ') : '1=1'
 }

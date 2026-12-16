@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
+import StatsSkeleton from '~/components/statistics/StatsSkeleton.vue'
 import { isOneOf } from '~/utils/statistics/isOneOf'
 import { useChampionsStore } from '~/stores/ChampionsStore'
 import { useItemsStore } from '~/stores/ItemsStore'
@@ -211,7 +212,7 @@ function patchNotesMessage(message: string | undefined): string {
         <span><i class="is-ajust" />{{ changeTypeLabel('ajust') }}</span>
       </div>
     </div>
-    <div v-if="p.patchNotesPending" class="text-text/70">{{ p.t('statisticsPage.loading') }}</div>
+    <StatsSkeleton v-if="p.patchNotesPending" variant="text" />
     <div
       v-else-if="p.patchNotesError"
       class="rounded border border-error bg-surface p-3 text-error"

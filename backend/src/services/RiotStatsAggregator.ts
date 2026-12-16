@@ -12,7 +12,7 @@ import {
   statsRoleSqlLiteral,
   toQueryStringArrayParam,
 } from '../utils/statsFilters.js'
-import { matchVersionedAggFrom, normalizePatchMajorMinor } from './statsAggArchive.js'
+import { matchVersionedAggFrom, patchEqualsSql } from './statsAggArchive.js'
 import { sqlLiteral } from '../stats/sqlLiteral.js'
 
 const CHAMPIONS_CACHE_TTL_MS = 5 * 60 * 1000
@@ -105,7 +105,7 @@ export class RiotStatsAggregator {
         filters.push(`rank_tier <> 'UNRANKED'`)
       }
       if (pRole) filters.push(`role = '${statsRoleSqlLiteral(pRole)}'`)
-      if (pVersion) filters.push(`game_version LIKE '${sqlLiteral(normalizePatchMajorMinor(pVersion))}%'`)
+      if (pVersion) filters.push(patchEqualsSql('game_version', [pVersion])!)
       const regionCond = regionInSql('region', pRegions)
       if (regionCond) filters.push(regionCond)
       const whereSql = filters.length > 0 ? filters.join(' AND ') : '1=1'
@@ -154,9 +154,7 @@ export class RiotStatsAggregator {
         const banRegionCond = regionInSql('bb.region', pRegions)
         if (banRegionCond) banFilters.push(banRegionCond)
         if (pVersion) {
-          banFilters.push(
-            `bb.game_version LIKE '${sqlLiteral(normalizePatchMajorMinor(pVersion))}%'`
-          )
+          banFilters.push(patchEqualsSql('bb.game_version', [pVersion])!)
         }
         const bannerRole = normalizeStatsRoleForBanner(role)
         if (bannerRole) {

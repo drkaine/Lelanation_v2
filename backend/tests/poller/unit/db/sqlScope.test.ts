@@ -26,7 +26,11 @@ describe('client sql à portée (tables fantômes)', () => {
 
   it('options : search_path du schéma puis public, réglages du client principal gardés', () => {
     const opts = scopedClientOptions('agg_shadow');
-    expect(opts.connection).toMatchObject({ search_path: 'agg_shadow,public', options: '-c synchronous_commit=off' });
+    expect(opts.connection).toMatchObject({ search_path: 'agg_shadow,public' });
+    const options = String((opts.connection as { options?: string }).options);
+    expect(options).toContain('-c synchronous_commit=off');
+    // Sans STATS_PG_TUNING (poller), pas de work_mem/jit.
+    expect(options).not.toContain('work_mem');
     expect(opts.max).toBeLessThanOrEqual(5);
   });
 });

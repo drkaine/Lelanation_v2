@@ -1,4 +1,5 @@
 /** Filtres multiples de la draft (patchs, rangs) : URL ↔ listes ↔ requête API. */
+import { compareVersionsDesc } from '~/utils/statistics/statsVersion'
 export interface DraftFilters {
   patches: string[]
   ranks: string[]
@@ -27,6 +28,7 @@ export function draftApiQuery(f: DraftFilters): string {
   const params = new URLSearchParams()
   if (f.patches.length) params.set('patch', f.patches.join(','))
   params.set('rankTier', f.ranks.length ? f.ranks.join(',') : 'ALL')
+  params.set('layout', 'columns')
   return params.toString()
 }
 
@@ -36,4 +38,9 @@ export function draftFiltersQuery(f: DraftFilters): { version?: string; rank?: s
     ...(f.patches.length ? { version: f.patches.join(',') } : {}),
     ...(f.ranks.length ? { rank: f.ranks.join(',') } : {}),
   }
+}
+
+/** Patchs de `/versions-with-matches` (triés par volume) → du plus récent au plus ancien. */
+export function draftVersionList(rows: readonly { version: string }[]): string[] {
+  return rows.map(r => r.version).sort(compareVersionsDesc)
 }

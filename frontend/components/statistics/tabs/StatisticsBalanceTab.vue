@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, unref, watch } from 'vue'
+import StatsSkeleton from '~/components/statistics/StatsSkeleton.vue'
 import {
   BALANCE_QUICK_FILTERS,
   balanceQuickMatch,
@@ -296,9 +297,7 @@ function globalTooltip(row: BalanceRow): string {
 
 <template>
   <div class="space-y-5 pt-2 md:pt-4">
-    <div v-if="p.balanceFrameworkPending" class="text-text/70">
-      {{ p.t('statisticsPage.loading') }}
-    </div>
+    <StatsSkeleton v-if="p.balanceFrameworkPending" variant="table" />
     <div v-else-if="p.balanceFrameworkError" class="rounded border border-error/50 p-3 text-error">
       {{ p.t('statisticsPage.overviewDetailTimeout') }}
     </div>

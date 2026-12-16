@@ -8,6 +8,7 @@ export {
   liveAggRelationExists,
   matchVersionedAggFrom,
   normalizePatchMajorMinor,
+  patchEqualsSql,
   patchesInProgressionSinceRange,
   progressionHasComparableSinceRange,
   sqlAggOrArchiveRelation,

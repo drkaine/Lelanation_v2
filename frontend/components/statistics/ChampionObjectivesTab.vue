@@ -1,8 +1,6 @@
 <template>
   <div class="champion-objectives-tab w-full min-w-0 max-w-full space-y-4">
-    <div v-if="pending" class="text-text/70">
-      {{ t('statisticsPage.loading') }}
-    </div>
+    <StatsSkeleton v-if="pending" variant="chart" />
 
     <div v-else-if="!hasData" class="statistics-empty-panel p-4">
       {{ t('statisticsPage.objectivesCombinedEmpty') }}
@@ -570,6 +568,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import StatsSkeleton from '~/components/statistics/StatsSkeleton.vue'
 import ChampionObjectivesDonut from '~/components/statistics/ChampionObjectivesDonut.vue'
 import {
   scoreboardDrakeIconCdByKey,

@@ -231,4 +231,41 @@ describe('crossWinrates', () => {
     })
     expect(x.enemySynergies[0]![1]).toEqual({ games: 40, winrate: 0.75 })
   })
+  it('duel absent aux rôles exacts : repli tous rôles confondus, marqué', () => {
+    const idx = buildDraftIndex({
+      ...payload,
+      enemies: [
+        [1, 2, 3, 1, 30, 18], // 1 mid vs 3 jungle
+        [3, 0, 1, 0, 10, 6], // 3 top vs 1 top, vu de 3 → 1 gagne 4/10
+      ],
+    })
+    // 1 joué jungle, 3 joué bot : aucun duel exact → somme 30 + 10 parties, 18 + 4 victoires.
+    const x = crossWinrates(idx, {
+      ally: [null, 1, null, null, null],
+      enemy: [null, null, null, 3, null],
+    })
+    expect(x.matchups[1]![3]).toEqual({ games: 40, winrate: 22 / 40, anyRole: true })
+  })
+  it('duel exact présent : pas de repli', () => {
+    const idx = buildDraftIndex({
+      ...payload,
+      enemies: [
+        [1, 0, 3, 0, 20, 5],
+        [1, 2, 3, 1, 30, 18],
+      ],
+    })
+    const x = crossWinrates(idx, {
+      ally: [1, null, null, null, null],
+      enemy: [3, null, null, null, null],
+    })
+    expect(x.matchups[0]![0]).toEqual({ games: 20, winrate: 0.25 })
+  })
+  it('duo absent aux rôles exacts : repli tous rôles confondus', () => {
+    const idx = buildDraftIndex({ ...payload, allies: [[1, 0, 2, 1, 40, 30]] })
+    const x = crossWinrates(idx, {
+      ally: [null, null, 2, 1, null],
+      enemy: [null, null, null, null, null],
+    })
+    expect(x.synergies[2]![3]).toEqual({ games: 40, winrate: 0.75, anyRole: true })
+  })
 })

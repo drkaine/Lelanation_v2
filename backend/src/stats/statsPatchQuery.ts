@@ -29,14 +29,27 @@ export function comparePatchMajorMinor(a: string, b: string): number {
   return aMin - bMin
 }
 
-function escapePatchSqlLiteral(patch: string): string {
-  return sqlLiteral(patch)
+/**
+ * Filtre patch : `col = 'x'` ou `col IN (…)`. Les patchs sont stockés en major.minor,
+ * l'égalité stricte utilise index et partitions (un LIKE les désactive et `16.2%` attrape 16.20+).
+ */
+export function patchEqualsSql(column: string, versions: readonly string[]): string | null {
+  const patches = [
+    ...new Set(
+      versions
+        .map((v) => String(v ?? '').trim())
+        .filter(Boolean)
+        .map((v) => sqlLiteral(normalizePatchMajorMinor(v))),
+    ),
+  ]
+  if (patches.length === 0) return null
+  if (patches.length === 1) return `${column} = '${patches[0]}'`
+  return `${column} IN (${patches.map((p) => `'${p}'`).join(',')})`
 }
 
 /** Winrate on the reference patch only (not cumulative). */
 export function buildProgressionOldestOnlySql(alias: string, refPatch: string): string {
-  const esc = escapePatchSqlLiteral(normalizePatchMajorMinor(refPatch))
-  return `(${alias}.game_version = '${esc}' OR ${alias}.game_version LIKE '${esc}.%')`
+  return patchEqualsSql(`${alias}.game_version`, [refPatch]) ?? 'FALSE'
 }
 
 /**
@@ -76,12 +89,7 @@ export function buildProgressionSinceSql(
   availablePatches: string[],
 ): string {
   const patches = patchesInProgressionSinceRange(refPatch, capPatch, availablePatches)
-  if (patches.length === 0) return 'FALSE'
-  const parts = patches.map((p) => {
-    const esc = escapePatchSqlLiteral(p)
-    return `(${alias}.game_version = '${esc}' OR ${alias}.game_version LIKE '${esc}.%')`
-  })
-  return `(${parts.join(' OR ')})`
+  return patchEqualsSql(`${alias}.game_version`, patches) ?? 'FALSE'
 }
 
 export async function listDistinctPatchVersions(): Promise<string[]> {
@@ -100,11 +108,6 @@ export function invalidateAggArchivePartitionCache(): void {
   /* no-op — partitions LIST(patch), no archive cache */
 }
 
-function patchVersionSqlPredicate(alias: string, p: string): string {
-  const esc = sqlLiteral(p)
-  return `(${alias}.patch = '${esc}' OR ${alias}.patch LIKE '${esc}.%')`
-}
-
 /** Tables d'agrégats portant la colonne `otp` (migration 0052). */
 const OTP_AGG_TABLES: ReadonlySet<string> = new Set([
   'botlane_duo_vs_duo_stats', 'champion_bans_by_banner', 'champion_bucket', 'champion_duo_role_stats', 'champion_enemy_role_stats',
@@ -118,7 +121,7 @@ const OTP_AGG_TABLES: ReadonlySet<string> = new Set([
 /** Patch + filtre OTP du contexte (`?otp=`) quand la table a la colonne `otp`. */
 function patchFilterClause(tableAlias: string, patchKey: string | null, hasOtp = true): string {
   const otp = hasOtp ? otpSqlCondition(tableAlias) : null
-  const patch = !patchKey || !/^\d+\.\d+$/.test(patchKey) ? null : patchVersionSqlPredicate(tableAlias, patchKey)
+  const patch = !patchKey || !/^\d+\.\d+$/.test(patchKey) ? null : patchEqualsSql(`${tableAlias}.patch`, [patchKey])
   if (patch && otp) return `${patch} AND ${otp}`
   return patch ?? otp ?? 'TRUE'
 }

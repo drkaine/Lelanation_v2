@@ -10,7 +10,7 @@ describe('cohortSqlWhere', () => {
     expect(
       cohortSqlWhere('vs', { championId: 266, rankTier: ['gold', 'PLATINUM'], version: '16.18.1', role: 'MID' })
     ).toBe(
-      "vs.champion_id = 266 AND vs.rank_tier IN ('GOLD','PLATINUM') AND vs.game_version LIKE '16.18%' AND vs.role = 'MIDDLE'"
+      "vs.champion_id = 266 AND vs.rank_tier IN ('GOLD','PLATINUM') AND vs.game_version = '16.18' AND vs.role = 'MIDDLE'"
     )
   })
 

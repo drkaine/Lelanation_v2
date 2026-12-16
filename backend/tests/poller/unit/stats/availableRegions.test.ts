@@ -29,8 +29,8 @@ describe('getAvailableRegions', () => {
     queryMock.mockResolvedValueOnce([{ region: 'KR' }]);
     expect(await getAvailableRegions('16.23,16.22')).toEqual(['KR']);
     const [sql] = queryMock.mock.calls[0];
-    expect(sql).toContain("m.patch = '16.23' OR m.patch LIKE '16.23.%'");
-    expect(sql).toContain("m.patch = '16.22'");
+    expect(sql).toContain("m.patch IN ('16.23','16.22')");
+    expect(sql).not.toContain('LIKE');
   });
 
   it('cache par patchs', async () => {

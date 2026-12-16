@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import postgres, { type Options, type PostgresType, type Sql } from "postgres";
+import { statistiquesSessionOptions } from "../drizzle/statistiquesSessionOptions.js";
 
 function parseBigIntToNumber(value: string): number {
   const parsed = Number(value);
@@ -14,13 +15,15 @@ let sqlInstance: Sql | null = null;
 const scopedSql = new AsyncLocalStorage<Sql>();
 
 const SYNC_COMMIT_OFF = "-c synchronous_commit=off";
+/** work_mem / jit pour les agrégations de stats (voir statistiquesSessionOptions). */
+const SESSION_OPTIONS = [SYNC_COMMIT_OFF, statistiquesSessionOptions()].filter(Boolean).join(" ");
 
 type ClientOptions = Options<Record<string, PostgresType>>;
 
 function baseOptions(): ClientOptions {
   return {
     max: 20,
-    connection: { options: SYNC_COMMIT_OFF },
+    connection: { options: SESSION_OPTIONS },
     types: {
       bigint: {
         to: 20,

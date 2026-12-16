@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, unref } from 'vue'
 import type { Item } from '@lelanation/shared-types'
+import StatsSkeleton from '~/components/statistics/StatsSkeleton.vue'
 import {
   injectStatisticsPageCtx,
   type StatisticsIndexPageCtx,
@@ -380,9 +381,7 @@ function deltaClass(value: number | null | undefined): string {
 
 <template>
   <div class="space-y-6">
-    <div v-if="p.overviewDetailPending" class="text-text/70">
-      {{ p.t('statisticsPage.loading') }}
-    </div>
+    <StatsSkeleton v-if="p.overviewDetailPending" variant="table" />
     <div v-else-if="p.overviewDetailError" class="rounded border border-error/50 p-3 text-error">
       {{ p.t('statisticsPage.overviewDetailTimeout') }}
     </div>

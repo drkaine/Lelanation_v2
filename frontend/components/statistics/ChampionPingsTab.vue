@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import StatsSkeleton from '~/components/statistics/StatsSkeleton.vue'
 import {
   PING_METRIC_KEYS,
   type PingMetricKey,
@@ -42,9 +43,7 @@ function metricLabel(key: PingMetricKey): string {
 
 <template>
   <div class="champion-pings-tab w-full min-w-0 max-w-full space-y-4">
-    <div v-if="pending" class="text-sm text-text/70">
-      {{ t('statisticsPage.loading') }}
-    </div>
+    <StatsSkeleton v-if="pending" variant="table" />
     <div v-else-if="!hasData" class="statistics-empty-panel p-4">
       {{ t('statisticsPage.noData') }}
     </div>

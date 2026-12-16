@@ -2,7 +2,7 @@ import { queryRawUnsafe, isDatabaseConfigured } from '../db/query.js'
 import { regionSqlConditions } from '../stats/statsRegion.js'
 import { buildChampionScopedWhere } from './ChampionGlobalTableService.js'
 import { toQueryStringArrayParam, normalizeStatsRoleForChampion } from '../utils/statsFilters.js'
-import { matchVersionedAggFrom } from './statsAggArchive.js'
+import { matchVersionedAggFrom, patchEqualsSql } from './statsAggArchive.js'
 import { sqlLiteral } from '../stats/sqlLiteral.js'
 
 function esc(v: string): string {
@@ -41,9 +41,8 @@ export async function getChampionDamageSplit(
   const sideFrom = await matchVersionedAggFrom('agg_champion_side_stats', versions, 'mv')
 
   const where: string[] = [`mv.champion_id = ${Number(championId)}`]
-  if (versions.length === 1) where.push(`mv.game_version LIKE '${esc(versions[0]!)}%'`)
-  else if (versions.length > 1)
-    where.push(`mv.game_version IN (${versions.map((v) => `'${esc(v)}'`).join(', ')})`)
+  const patchSql = patchEqualsSql('mv.game_version', versions)
+  if (patchSql) where.push(patchSql)
   if (tiers.length === 1) where.push(`mv.rank_tier = '${esc(tiers[0]!)}'`)
   else if (tiers.length > 1) where.push(`mv.rank_tier IN (${tiers.map((t) => `'${esc(t)}'`).join(', ')})`)
   else where.push(`mv.rank_tier <> 'UNRANKED'`)

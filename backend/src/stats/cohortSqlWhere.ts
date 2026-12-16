@@ -1,4 +1,4 @@
-import { normalizePatchMajorMinor } from './statsPatchQuery.js'
+import { patchEqualsSql } from './statsPatchQuery.js'
 import {
   normalizeStatsRoleForChampion,
   statsRoleSqlLiteral,
@@ -27,7 +27,7 @@ export function cohortSqlWhere(
     parts.push(`${alias}.rank_tier IN (${ranks.map((r) => `'${sqlLiteral(r)}'`).join(',')})`)
   }
   if (filters.version != null && filters.version !== '') {
-    parts.push(`${alias}.game_version LIKE '${sqlLiteral(normalizePatchMajorMinor(filters.version))}%'`)
+    parts.push(patchEqualsSql(`${alias}.game_version`, [filters.version])!)
   }
   const roleDb = normalizeStatsRoleForChampion(filters.role)
   if (roleDb) parts.push(`${alias}.role = '${statsRoleSqlLiteral(roleDb)}'`)

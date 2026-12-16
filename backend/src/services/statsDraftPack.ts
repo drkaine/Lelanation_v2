@@ -3,6 +3,8 @@
  * Tuples plutôt qu'objets : plusieurs dizaines de milliers de paires par réponse.
  */
 
+import { patchEqualsSql } from '../stats/statsPatchQuery.js';
+
 export const DRAFT_ROLES = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"] as const;
 
 const ROLE_INDEX = new Map<string, number>(DRAFT_ROLES.map((r, i) => [r, i]));
@@ -85,8 +87,41 @@ export function draftVersions(value: string | string[] | null | undefined): stri
   return out;
 }
 
-/** Plusieurs patchs : OR de LIKE (une seule version passe par la partition). */
+/** Plusieurs patchs : IN exact (une seule version passe par la partition). */
 export function draftVersionsSql(alias: string, versions: string[]): string | null {
   if (versions.length < 2) return null;
-  return `(${versions.map((v) => `${alias}.game_version LIKE '${v}%'`).join(" OR ")})`;
+  return patchEqualsSql(`${alias}.game_version`, versions);
+}
+
+/**
+ * Tuples → colonnes (format « columns » de /api/stats/draft) : tri lexicographique,
+ * 1re colonne en delta. Brotli : ~415 Ko → ~215 Ko sur un patch complet.
+ */
+export function toDraftColumns(tuples: readonly (readonly number[])[]): number[][] {
+  if (!tuples.length) return [];
+  const sorted = [...tuples].sort((x, y) => {
+    for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i];
+    return 0;
+  });
+  const width = sorted[0].length;
+  const cols: number[][] = Array.from({ length: width }, () => new Array<number>(sorted.length));
+  let prev = 0;
+  sorted.forEach((t, r) => {
+    cols[0][r] = t[0] - prev;
+    prev = t[0];
+    for (let c = 1; c < width; c++) cols[c][r] = t[c];
+  });
+  return cols;
+}
+
+export function draftDataToColumns<
+  T extends { champions: readonly (readonly number[])[]; allies: readonly (readonly number[])[]; enemies: readonly (readonly number[])[] },
+>(data: T): Omit<T, "champions" | "allies" | "enemies"> & { layout: "columns"; champions: number[][]; allies: number[][]; enemies: number[][] } {
+  return {
+    ...data,
+    layout: "columns",
+    champions: toDraftColumns(data.champions),
+    allies: toDraftColumns(data.allies),
+    enemies: toDraftColumns(data.enemies),
+  };
 }

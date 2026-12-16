@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StatsSkeleton from '~/components/statistics/StatsSkeleton.vue'
 import { runesDetail } from '~/utils/statistics/detailPayload'
 import {
   injectStatisticsPageCtx,
@@ -13,7 +14,7 @@ const p = injectStatisticsPageCtx<RunesSpellsTabCtx>()
   <div class="space-y-6">
     <template v-if="p.overviewDetailPending">
       <div class="rounded-lg">
-        <div class="py-4 text-text/70">{{ p.t('statisticsPage.loading') }}</div>
+        <StatsSkeleton variant="table" />
       </div>
     </template>
     <template v-else>

@@ -69,9 +69,9 @@ describe("draftVersionsSql", () => {
     expect(draftVersionsSql("en", [])).toBeNull();
     expect(draftVersionsSql("en", ["16.23"])).toBeNull();
   });
-  it("OR de LIKE pour plusieurs versions", () => {
+  it("IN exact pour plusieurs versions", () => {
     expect(draftVersionsSql("en", ["16.22", "16.23"])).toBe(
-      "(en.game_version LIKE '16.22%' OR en.game_version LIKE '16.23%')",
+      "en.game_version IN ('16.22','16.23')",
     );
   });
 });
