@@ -182,17 +182,24 @@
         </aside>
 
         <div class="matchup-sheet__detail-content">
+          <TranslateButton
+            v-if="translation.canTranslate.value"
+            :translated="translation.isTranslated.value"
+            :loading="translation.isLoading.value"
+            :error="translation.hasError.value"
+            @toggle="translation.toggle"
+          />
           <section v-if="shortDescriptionText" class="matchup-sheet__labeled-block">
             <h4 class="matchup-sheet__label">
               {{ t('matchupGuideDiscovery.shortDescriptionLabel') }}
             </h4>
-            <p class="matchup-sheet__short-description">{{ shortDescriptionText }}</p>
+            <p class="matchup-sheet__short-description">{{ translation.textAt(0) }}</p>
           </section>
 
           <section v-if="longDescriptionText" class="matchup-sheet__labeled-block">
             <h4 class="matchup-sheet__label">{{ t('matchupGuideDiscovery.descriptionLabel') }}</h4>
             <p class="matchup-sheet__description matchup-sheet__description--detail">
-              {{ longDescriptionText }}
+              {{ translation.textAt(1) }}
             </p>
           </section>
 
@@ -201,26 +208,19 @@
               <h4 class="matchup-sheet__meta-title">
                 {{ t('matchupGuideDiscovery.authorAbout') }}
               </h4>
-              <p class="matchup-sheet__meta-text">{{ guide.meta.authorAbout }}</p>
+              <p class="matchup-sheet__meta-text">{{ translation.textAt(2) }}</p>
             </section>
             <section v-if="guide.meta?.opggUrl" class="matchup-sheet__meta-block">
               <h4 class="matchup-sheet__meta-title">
                 {{ t('matchupGuideDiscovery.opggProfile') }}
               </h4>
-              <a
-                :href="guide.meta.opggUrl"
-                class="matchup-sheet__meta-link"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {{ guide.meta.opggUrl }}
-              </a>
+              <p class="matchup-sheet__meta-text">{{ guide.meta.opggUrl }}</p>
             </section>
             <section v-if="guide.meta?.permabanNotes" class="matchup-sheet__meta-block">
               <h4 class="matchup-sheet__meta-title">
                 {{ t('matchupGuideDiscovery.permabanNotes') }}
               </h4>
-              <p class="matchup-sheet__meta-text">{{ guide.meta.permabanNotes }}</p>
+              <p class="matchup-sheet__meta-text">{{ translation.textAt(3) }}</p>
             </section>
           </div>
         </div>
@@ -327,6 +327,8 @@ import BuildCard from '~/components/Build/BuildCard.vue'
 import { useVersionStore } from '~/stores/VersionStore'
 import { useChampionSplashPreference } from '~/composables/useChampionSplashPreference'
 import { useClientHydrated } from '~/composables/useClientHydrated'
+import TranslateButton from '~/components/TranslateButton.vue'
+import { useUserTextTranslation } from '~/composables/useUserTextTranslation'
 import { useLayoutScaled } from '~/composables/useLayoutScaled'
 import { guideDisplayDate } from '~/composables/useMatchupGuideDetail'
 import { hydrateBuild } from '~/utils/buildSerialize'
@@ -366,6 +368,16 @@ const visibleTags = computed(() => tagDefs.filter(tag => props.guide.tags?.inclu
 const shortDescriptionText = computed(() => props.guide.shortDescription?.trim() ?? '')
 
 const longDescriptionText = computed(() => props.guide.description?.trim() ?? '')
+
+const translation = useUserTextTranslation(
+  () => [
+    { text: shortDescriptionText.value, format: 'text' },
+    { text: longDescriptionText.value, format: 'text' },
+    { text: props.guide.meta?.authorAbout ?? '', format: 'text' },
+    { text: props.guide.meta?.permabanNotes ?? '', format: 'text' },
+  ],
+  locale
+)
 
 const displayDescription = computed(() =>
   props.variant === 'detail' ? longDescriptionText.value : matchupGuideCardDescription(props.guide)
@@ -867,15 +879,6 @@ function roleLabel(role: Role) {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   word-break: break-word;
-}
-
-.matchup-sheet__meta-link {
-  flex: 1 1 auto;
-  min-width: 0;
-  font-size: 0.82rem;
-  line-height: 1.45;
-  color: rgb(var(--rgb-text-accent));
-  word-break: break-all;
 }
 
 .matchup-sheet__meta-block--builds {

@@ -50,12 +50,16 @@
       @paste="onPaste"
       @blur="emitSanitized"
     />
+    <p v-if="linkRefused" class="description-editor-error" role="alert">
+      {{ t('buildCard.editorLinkRefused') }}
+    </p>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { escapeHtml, isAllowedUserLink, userLinkOpenTag } from '~/utils/allowedUserLinks'
 import { sanitizeDescriptionHtml } from '~/utils/sanitizeDescriptionHtml'
 
 const props = withDefaults(
@@ -73,6 +77,7 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const editableRef = ref<HTMLDivElement | null>(null)
 const isInternalUpdate = ref(false)
+const linkRefused = ref(false)
 
 function exec(command: string, value?: string) {
   document.execCommand(command, false, value)
@@ -80,37 +85,26 @@ function exec(command: string, value?: string) {
 }
 
 function insertLink() {
-  const raw = window.prompt(t('buildCard.editorLinkPrompt') || 'Texte du lien puis URL : mot[url]')
-  if (!raw || !raw.trim()) return
-  const match = raw.trim().match(/^(.+?)\[(https?:\/\/[^\]]+)\]$/)
+  linkRefused.value = false
+  const raw = window.prompt(t('buildCard.editorLinkPrompt'))?.trim()
+  if (!raw) return
+  const match = raw.match(/^(.+?)\[(https?:\/\/[^\]]+)\]$/)
   const linkText = match?.[1]
   const url = match?.[2]
   if (linkText && url) {
-    document.execCommand(
-      'insertHTML',
-      false,
-      `<a href="${escapeHtmlAttr(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(linkText)}</a>`
-    )
+    const openTag = userLinkOpenTag(url)
+    if (openTag) {
+      document.execCommand('insertHTML', false, `${openTag}${escapeHtml(linkText)}</a>`)
+    }
+    linkRefused.value = !openTag
   } else {
-    const url = window.prompt(t('buildCard.editorLinkUrlOnly') || 'URL du lien (https://…)')
-    if (url && /^https?:\/\//i.test(url)) {
-      exec('createLink', url)
+    const bareUrl = window.prompt(t('buildCard.editorLinkUrlOnly'))?.trim()
+    if (bareUrl) {
+      linkRefused.value = !isAllowedUserLink(bareUrl)
+      if (!linkRefused.value) exec('createLink', bareUrl)
     }
   }
   editableRef.value?.focus()
-}
-
-function escapeHtml(text: string): string {
-  const div = document.createElement('div')
-  div.textContent = text
-  return div.innerHTML
-}
-function escapeHtmlAttr(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/"/g, '&quot;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
 }
 
 function getSanitizedHtml(): string {
@@ -220,6 +214,13 @@ onMounted(() => {
   line-height: 1.4;
   overflow-y: auto;
   outline: none;
+}
+
+.description-editor-error {
+  margin: 0;
+  padding: 4px 11px 6px;
+  color: var(--color-error, #f87171);
+  font-size: 11px;
 }
 
 .description-editor-body:empty::before,

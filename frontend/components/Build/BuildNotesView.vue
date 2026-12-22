@@ -1,6 +1,9 @@
 <template>
   <div class="build-notes-view">
-    <div v-if="showViewToggle || youtubeEmbedUrl" class="build-notes-view__toolbar">
+    <div
+      v-if="showViewToggle || youtubeEmbedUrl || translation.canTranslate.value"
+      class="build-notes-view__toolbar"
+    >
       <template v-if="showViewToggle">
         <span class="build-notes-view__toolbar-label">{{ t('buildNotesView.matchupView') }}</span>
         <div
@@ -39,6 +42,14 @@
       >
         {{ t('buildNotesView.openVod') }}
       </button>
+
+      <TranslateButton
+        v-if="translation.canTranslate.value"
+        :translated="translation.isTranslated.value"
+        :loading="translation.isLoading.value"
+        :error="translation.hasError.value"
+        @toggle="translation.toggle"
+      />
     </div>
 
     <div
@@ -46,7 +57,7 @@
       class="build-notes-view__panel build-notes-view__panel--grid ui-card-grid"
     >
       <div
-        v-for="card in visibleSimpleCards"
+        v-for="card in displayedSimpleCards"
         :key="card.id"
         class="build-notes-view__card ui-build-card-surface"
       >
@@ -67,7 +78,7 @@
       class="build-notes-view__panel build-notes-view__panel--grid ui-card-grid"
     >
       <section
-        v-for="section in visibleDetailedSections"
+        v-for="section in displayedDetailedSections"
         :key="section.key"
         class="build-notes-view__detailed-block ui-build-card-surface"
       >
@@ -123,6 +134,10 @@
 import { ref, computed, watch } from 'vue'
 import type { BuildNotesContent, Champion } from '@lelanation/shared-types'
 import NotesContentRenderer from '~/components/Build/NotesContentRenderer.vue'
+import TranslateButton from '~/components/TranslateButton.vue'
+import { useUserTextTranslation } from '~/composables/useUserTextTranslation'
+import { sanitizeNotesHtml } from '~/utils/sanitizeNotesHtml'
+import type { TranslationSegment } from '~/utils/userTextTranslation'
 import { extractYoutubeVideoId } from '~/utils/buildNotes'
 import { youtubeEmbedUrl as toYoutubeEmbedUrl } from '~/utils/externalMedia'
 
@@ -131,7 +146,7 @@ const props = defineProps<{
   champion?: Champion | null
 }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const activeView = ref<'simple' | 'detailed'>('simple')
 const vodModalOpen = ref(false)
@@ -166,6 +181,37 @@ const visibleDetailedSections = computed(() => {
     { key: 'tips' as const, label: t('buildNotes.tips'), html: d.tips ?? '' },
   ]
   return sections.filter(section => section.html.trim())
+})
+
+/** Textes du panneau affiché : [titre, corps] par carte simple, ou un bloc par section détaillée. */
+const translation = useUserTextTranslation((): TranslationSegment[] => {
+  if (showSimplePanel.value) {
+    return visibleSimpleCards.value.flatMap((card): TranslationSegment[] => [
+      { text: card.title, format: 'text' },
+      { text: sanitizeNotesHtml(card.body), format: 'html' },
+    ])
+  }
+  return visibleDetailedSections.value.map(section => ({
+    text: sanitizeNotesHtml(section.html),
+    format: 'html',
+  }))
+}, locale)
+
+const displayedSimpleCards = computed(() => {
+  if (!showSimplePanel.value || !translation.isTranslated.value) return visibleSimpleCards.value
+  return visibleSimpleCards.value.map((card, i) => ({
+    ...card,
+    title: translation.textAt(i * 2),
+    body: translation.textAt(i * 2 + 1),
+  }))
+})
+
+const displayedDetailedSections = computed(() => {
+  if (showSimplePanel.value || !translation.isTranslated.value) return visibleDetailedSections.value
+  return visibleDetailedSections.value.map((section, i) => ({
+    ...section,
+    html: translation.textAt(i),
+  }))
 })
 
 const youtubeEmbedUrl = computed(() => {

@@ -1464,9 +1464,18 @@
                 :model-value="activeDescriptionValue"
                 @update:model-value="updateActiveDescription"
               />
-              <!-- eslint-disable vue/no-v-html -->
-              <div v-else class="back-description-readonly" v-html="readonlyDescriptionHtml"></div>
-              <!-- eslint-enable vue/no-v-html -->
+              <template v-else>
+                <TranslateButton
+                  v-if="descriptionTranslation.canTranslate.value"
+                  :translated="descriptionTranslation.isTranslated.value"
+                  :loading="descriptionTranslation.isLoading.value"
+                  :error="descriptionTranslation.hasError.value"
+                  @toggle="descriptionTranslation.toggle"
+                />
+                <!-- eslint-disable vue/no-v-html -->
+                <div class="back-description-readonly" v-html="displayedDescriptionHtml"></div>
+                <!-- eslint-enable vue/no-v-html -->
+              </template>
             </div>
           </div>
         </div>
@@ -1549,9 +1558,18 @@
                 :model-value="activeDescriptionValue"
                 @update:model-value="updateActiveDescription"
               />
-              <!-- eslint-disable vue/no-v-html -->
-              <div v-else class="back-description-readonly" v-html="readonlyDescriptionHtml"></div>
-              <!-- eslint-enable vue/no-v-html -->
+              <template v-else>
+                <TranslateButton
+                  v-if="descriptionTranslation.canTranslate.value"
+                  :translated="descriptionTranslation.isTranslated.value"
+                  :loading="descriptionTranslation.isLoading.value"
+                  :error="descriptionTranslation.hasError.value"
+                  @toggle="descriptionTranslation.toggle"
+                />
+                <!-- eslint-disable vue/no-v-html -->
+                <div class="back-description-readonly" v-html="displayedDescriptionHtml"></div>
+                <!-- eslint-enable vue/no-v-html -->
+              </template>
             </div>
           </template>
         </template>
@@ -1980,6 +1998,8 @@ import {
 } from '~/utils/formatItemStats'
 import { linkifyDescription } from '~/utils/linkifyDescription'
 import { sanitizeDescriptionHtml } from '~/utils/sanitizeDescriptionHtml'
+import TranslateButton from '~/components/TranslateButton.vue'
+import { useUserTextTranslation } from '~/composables/useUserTextTranslation'
 import {
   formatSpellDetailedTextsHtml,
   formatSpellHeaderStatsHtml,
@@ -2376,6 +2396,20 @@ const readonlyDescriptionHtml = computed(() => {
   if (text.includes('<')) return sanitizeDescriptionHtml(text)
   return linkifyDescription(text)
 })
+const descriptionTranslation = useUserTextTranslation(
+  () => [
+    {
+      text: activeDescriptionValue.value?.trim() ? readonlyDescriptionHtml.value : '',
+      format: 'html',
+    },
+  ],
+  locale
+)
+const displayedDescriptionHtml = computed(() =>
+  descriptionTranslation.isTranslated.value
+    ? sanitizeDescriptionHtml(descriptionTranslation.textAt(0))
+    : readonlyDescriptionHtml.value
+)
 
 function selectVariant(idx: number | null) {
   if (props.readonly) {

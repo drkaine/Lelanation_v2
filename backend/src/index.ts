@@ -21,6 +21,7 @@ import buildsRoutes from './routes/builds.js'
 import adminRoutes from './routes/admin.js'
 import imageRoutes from './routes/images.js'
 import contactRoutes from './routes/contact.js'
+import translateRoutes from './routes/translate.js'
 import statsRoutes from './routes/stats.js'
 import appRoutes from './routes/app.js'
 import shareBuildsRoutes from './routes/shareBuilds.js'
@@ -115,6 +116,7 @@ app.use('/api/builds', buildsRoutes)
 app.use('/api/admin', adminRoutes)
 app.use('/api/images', imageRoutes)
 app.use('/api/contact', contactRoutes)
+app.use('/api/translate', translateRoutes)
 // Servir puis rafraîchir : réponse stats publique en cache Redis, rafraîchie en arrière-plan.
 async function refreshStatsUrl(url: string): Promise<void> {
   const res = await fetch(`http://${HOST}:${PORT}${url}`, { headers: { [STATS_CACHE_REFRESH_HEADER]: '1' } })

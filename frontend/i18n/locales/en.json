@@ -660,8 +660,9 @@
     "descriptionPlaceholder": "Add a description...",
     "editorLink": "Insert link",
     "editorLinkShort": "Link",
-    "editorLinkPrompt": "Text then URL: word[url]",
-    "editorLinkUrlOnly": "Link URL (https://…)",
+    "editorLinkPrompt": "Text then URL: word[url] (Twitch, YouTube, Instagram, TikTok)",
+    "editorLinkUrlOnly": "Link URL (Twitch, YouTube, Instagram, TikTok)",
+    "editorLinkRefused": "Link refused: only Twitch, YouTube, Instagram and TikTok are allowed.",
     "editorPreview": "Preview",
     "editorPreviewShort": "Preview",
     "editorEdit": "Edit",
@@ -717,6 +718,13 @@
     "entityBuildMain": "Build: {name}",
     "entityBuildVariant": "Variant: {name}",
     "noEntitiesInCategory": "Nothing in this build"
+  },
+  "userTextTranslation": {
+    "translate": "Translate",
+    "loading": "Translating…",
+    "showOriginal": "Show original",
+    "automatic": "Automatic translation",
+    "unavailable": "Translation is unavailable right now."
   },
   "buildNotesView": {
     "matchupView": "Matchup view",

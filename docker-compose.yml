@@ -60,5 +60,32 @@ services:
       timeout: 5s
       retries: 5
 
+  # Traduction des textes saisis par les utilisateurs : moteur libre auto-hébergé (modèles Argos).
+  # Démarrer seul : docker compose up -d libretranslate (télécharge les modèles au 1er lancement).
+  libretranslate:
+    image: libretranslate/libretranslate:v1.11.0
+    container_name: lelanation-libretranslate
+    restart: unless-stopped
+    mem_limit: 2g
+    cpus: 2
+    environment:
+      LT_LOAD_ONLY: en,fr,es,de,it,pt
+      # Un processus par thread, chacun charge ses modèles (~400 Mo) : 2 suffisent, le backend traduit un texte à la fois.
+      LT_THREADS: "2"
+      LT_DISABLE_WEB_UI: "true"
+      LT_DISABLE_FILES_TRANSLATION: "true"
+      LT_CHAR_LIMIT: "20000"
+    ports:
+      - "127.0.0.1:5055:5000"
+    volumes:
+      - lelanation_libretranslate_models:/home/libretranslate/.local
+    healthcheck:
+      test: ["CMD-SHELL", "./venv/bin/python scripts/healthcheck.py"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 300s
+
 volumes:
   lelanation_statistiques_pgdata:
+  lelanation_libretranslate_models:

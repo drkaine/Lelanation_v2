@@ -1,16 +1,7 @@
+import { isAllowedUserLink } from './allowedUserLinks'
 import { proxiedImageUrl } from './externalMedia'
 
 const URL_REGEX = /(https?:\/\/[^\s<>"']+)/g
-
-const KNOWN_VIDEO_HOSTS = [
-  'youtube.com',
-  'youtu.be',
-  'twitch.tv',
-  'vimeo.com',
-  'dailymotion.com',
-  'tiktok.com',
-  'loom.com',
-]
 
 function stripTrailingPunctuation(url: string): string {
   return url.replace(/[.,;:!?)\]]+$/, '')
@@ -65,19 +56,8 @@ export function extractYouTubeVideoId(rawUrl: string): string | null {
   return null
 }
 
-export function isVideoUrl(rawUrl: string): boolean {
-  try {
-    const url = new URL(rawUrl)
-    const host = url.hostname.toLowerCase()
-    if (KNOWN_VIDEO_HOSTS.some(videoHost => host.includes(videoHost))) return true
-    return /\.(mp4|webm|ogg|mov)(\?|#|$)/i.test(url.pathname)
-  } catch {
-    return false
-  }
-}
-
 export function extractVideoUrls(text: string): string[] {
-  return extractUrls(text).filter(isVideoUrl)
+  return extractUrls(text).filter(isAllowedUserLink)
 }
 
 export function getYouTubeThumbnailUrl(rawUrl: string): string | null {
