@@ -1,6 +1,7 @@
-import { randomBytes, timingSafeEqual } from 'crypto'
+import { randomBytes } from 'crypto'
 import { resolve, sep } from 'path'
 import { buildsDir } from '../services/BuildIndexService.js'
+import { safeEqual } from './secrets.js'
 
 export const BUILD_EDIT_SECRET_HEADER = 'x-build-edit-secret'
 
@@ -58,16 +59,9 @@ export function verifyEditSecret(
     return { ok: true, editSecret: generateEditSecret() }
   }
 
-  if (!provided || !secretsEqual(provided, existingSecret)) {
+  if (!provided || !safeEqual(provided, existingSecret)) {
     return { ok: false, status: 403, error: 'Edit secret required or invalid' }
   }
 
   return { ok: true, editSecret: existingSecret }
-}
-
-function secretsEqual(a: string, b: string): boolean {
-  const bufA = Buffer.from(a)
-  const bufB = Buffer.from(b)
-  if (bufA.length !== bufB.length) return false
-  return timingSafeEqual(bufA, bufB)
 }

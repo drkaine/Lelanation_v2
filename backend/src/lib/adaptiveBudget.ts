@@ -1,9 +1,4 @@
 import { config } from "../config/index.js";
-import { sql } from "../db/client.js";
-import { bullmqJobId } from "../queues/bullmq-job-id.js";
-import { rankQueue } from "../queues/index.js";
-import { todayIsoDate } from "../queues/rank-jobs-shared.js";
-import { normalizePlatformRegion } from "../riot/platform-region.js";
 
 const TARGET_PCT = 0.98;
 
@@ -102,24 +97,11 @@ export const DEFAULT_INITIAL_ALLOCATION: BudgetAllocation = (() => {
 })();
 
 export const MIN_ALLOC_CHANGE = 2;
-export const MIN_REBALANCE_INTERVAL_MS = 3 * 60_000;
+
 export const MIN_ALLOC_CHANGE_PCT = 0.2;
-export const SIGNAL_EMA_ALPHA = 0.3;
 
 /** Req/120s idle minimum avant d'enfiler des rank fills. */
 export const RANK_FILL_IDLE_THRESHOLD = 10;
-
-const RANK_FILL_JOB_OPTS = {
-  attempts: 2,
-  backoff: { type: "fixed" as const, delay: 30_000 },
-  removeOnComplete: { count: 100 },
-  removeOnFail: { count: 50 },
-} as const;
-
-type RankFillTarget = {
-  puuid: string;
-  region: string;
-};
 
 export function computeUsedReq120s(snapshots: Record<Pipeline, PipelineSnapshot>): number {
   return (
@@ -175,118 +157,6 @@ export function computeRankFillCount(
   alloc: BudgetAllocation,
 ): number {
   return Math.max(0, Math.floor(Math.min(idleBudget / 2, alloc.rank)));
-}
-
-export async function selectRankFillTargets(limit: number): Promise<RankFillTarget[]> {
-  if (limit <= 0) {
-    return [];
-  }
-
-  const today = todayIsoDate();
-  return sql<RankFillTarget[]>`
-    SELECT p.puuid, p.region
-    FROM players p
-    WHERE LENGTH(TRIM(p.puuid)) > 0
-      AND LENGTH(TRIM(p.region)) > 0
-      AND p.last_seen > NOW() - INTERVAL '7 days'
-      AND NOT EXISTS (
-        SELECT 1
-        FROM player_rank_history prh
-        WHERE prh.puuid = p.puuid
-          AND prh.region = p.region
-          AND prh.date = ${today}::date
-      )
-    ORDER BY p.last_seen DESC NULLS LAST
-    LIMIT ${limit}
-  `;
-}
-
-export async function enqueueRankFillJobs(
-  targets: RankFillTarget[],
-  today = todayIsoDate(),
-): Promise<number> {
-  const jobs: Array<{
-    name: string;
-    data: { puuid: string; region: string; matchDate: string };
-    opts: {
-      jobId: string;
-      priority: number;
-      attempts: number;
-      backoff: { type: "fixed"; delay: number };
-      removeOnComplete: { count: number };
-      removeOnFail: { count: number };
-    };
-  }> = [];
-
-  for (const target of targets) {
-    const puuid = String(target.puuid ?? "").trim();
-    const region = normalizePlatformRegion(target.region);
-    if (!puuid || !region) continue;
-
-    const jobId = bullmqJobId("rank", region, puuid, today);
-    const existing = await rankQueue.getJob(jobId);
-    if (existing) {
-      const state = await existing.getState();
-      if (state !== "failed") {
-        continue;
-      }
-      await existing.remove().catch(() => undefined);
-    }
-
-    jobs.push({
-      name: "fetch-rank",
-      data: { puuid, region, matchDate: today },
-      opts: {
-        jobId,
-        priority: 10,
-        ...RANK_FILL_JOB_OPTS,
-      },
-    });
-  }
-
-  if (jobs.length === 0) {
-    return 0;
-  }
-
-  await rankQueue.addBulk(jobs);
-  return jobs.length;
-}
-
-export async function maybeFillRankBudget(
-  snapshots: Record<Pipeline, PipelineSnapshot>,
-  alloc: BudgetAllocation,
-): Promise<number> {
-  const idleBudget = computeIdleBudgetReq120s(snapshots);
-  if (!shouldTriggerRankFill(snapshots, idleBudget)) {
-    return 0;
-  }
-
-  const fillCount = computeRankFillCount(idleBudget, alloc);
-  if (fillCount <= 0) {
-    return 0;
-  }
-
-  const targets = await selectRankFillTargets(fillCount);
-  if (targets.length === 0) {
-    return 0;
-  }
-
-  const enqueued = await enqueueRankFillJobs(targets);
-  if (enqueued <= 0) {
-    return 0;
-  }
-
-  console.log(
-    JSON.stringify({
-      msg: "rank_fill_triggered",
-      idleBudget,
-      fillCount: enqueued,
-      hydrationQ: snapshots.hydration.queueWaiting,
-      rankQ: snapshots.rank.queueWaiting,
-    }),
-  );
-
-  return enqueued;
 }
 
 function clamp(value: number, lo: number, hi: number): number {
@@ -505,37 +375,6 @@ export function computeAllocation(
   return { discovery, hydration, rank, totalReq };
 }
 
-export function smoothPipelineSnapshots(
-  raw: Record<Pipeline, PipelineSnapshot>,
-  ema: Record<Pipeline, Partial<PipelineSnapshot>>,
-  alpha = SIGNAL_EMA_ALPHA,
-): Record<Pipeline, PipelineSnapshot> {
-  const smooth = (prev: number, next: number): number =>
-    alpha * next + (1 - alpha) * prev;
-
-  const out = {} as Record<Pipeline, PipelineSnapshot>;
-  for (const pipeline of ["discovery", "hydration", "rank"] as const) {
-    const prev = ema[pipeline] ?? {};
-    const snap = raw[pipeline];
-    const queueWaiting = smooth(prev.queueWaiting ?? snap.queueWaiting, snap.queueWaiting);
-    const hydrationWaitingChildren = smooth(
-      prev.hydrationWaitingChildren ?? snap.hydrationWaitingChildren ?? 0,
-      snap.hydrationWaitingChildren ?? 0,
-    );
-    ema[pipeline] = {
-      queueWaiting,
-      hydrationWaitingChildren,
-      queueActive: snap.queueActive,
-    };
-    out[pipeline] = {
-      ...snap,
-      queueWaiting: Math.round(queueWaiting),
-      hydrationWaitingChildren: Math.round(hydrationWaitingChildren),
-    };
-  }
-  return out;
-}
-
 export function isSignificantAllocationChange(
   prev: BudgetAllocation,
   next: BudgetAllocation,
@@ -555,166 +394,4 @@ export function isSignificantAllocationChange(
     Math.abs(next.hydration - prev.hydration) >= minDelta ||
     Math.abs(next.rank - prev.rank) >= minDelta
   );
-}
-
-export class AdaptiveBudgetScheduler {
-  private currentAllocation: BudgetAllocation;
-  private intervalHandle: ReturnType<typeof setInterval> | null = null;
-  private lastRebalanceAtMs: number | null = null;
-  private rebalanceTimestampsMs: number[] = [];
-  private rankFillTimestampsMs: number[] = [];
-  private lastRankFillCount = 0;
-  private lastRankFillAtMs: number | null = null;
-  private lastHydrationWaitingChildren = 0;
-  private readonly emaSignals: Record<Pipeline, Partial<PipelineSnapshot>> = {
-    discovery: {},
-    hydration: {},
-    rank: {},
-  };
-
-  constructor(
-    private readonly getSnapshots: () => Promise<Record<Pipeline, PipelineSnapshot>>,
-    private readonly applyAllocation: (alloc: BudgetAllocation) => Promise<void>,
-    private readonly tickMs = 30_000,
-    initialAllocation: BudgetAllocation = DEFAULT_INITIAL_ALLOCATION,
-  ) {
-    this.currentAllocation = { ...initialAllocation };
-  }
-
-  getCurrentAllocation(): BudgetAllocation {
-    return { ...this.currentAllocation };
-  }
-
-  getObservabilityState(nowMs = Date.now()): {
-    discovery_alloc: number;
-    hydration_alloc: number;
-    rank_alloc: number;
-    total_req: number;
-    rebalances_last_1h: number;
-    last_rebalance_ago_s: number | null;
-    rank_fills_last_1h: number;
-    last_rank_fill_count: number;
-    last_rank_fill_ago_s: number | null;
-    hydration_waiting_children: number;
-  } {
-    const oneHourAgo = nowMs - 3_600_000;
-    this.rebalanceTimestampsMs = this.rebalanceTimestampsMs.filter((ts) => ts >= oneHourAgo);
-    this.rankFillTimestampsMs = this.rankFillTimestampsMs.filter((ts) => ts >= oneHourAgo);
-    return {
-      discovery_alloc: this.currentAllocation.discovery,
-      hydration_alloc: this.currentAllocation.hydration,
-      rank_alloc: this.currentAllocation.rank,
-      total_req: this.currentAllocation.totalReq,
-      rebalances_last_1h: this.rebalanceTimestampsMs.length,
-      last_rebalance_ago_s:
-        this.lastRebalanceAtMs == null
-          ? null
-          : Math.max(0, Math.floor((nowMs - this.lastRebalanceAtMs) / 1000)),
-      rank_fills_last_1h: this.rankFillTimestampsMs.length,
-      last_rank_fill_count: this.lastRankFillCount,
-      last_rank_fill_ago_s:
-        this.lastRankFillAtMs == null
-          ? null
-          : Math.max(0, Math.floor((nowMs - this.lastRankFillAtMs) / 1000)),
-      hydration_waiting_children: this.lastHydrationWaitingChildren,
-    };
-  }
-
-  recordRankFill(count: number, nowMs = Date.now()): void {
-    if (count <= 0) return;
-    this.lastRankFillCount = count;
-    this.lastRankFillAtMs = nowMs;
-    this.rankFillTimestampsMs.push(nowMs);
-  }
-
-  start(): void {
-    console.log(
-      JSON.stringify({
-        msg: "adaptive_budget_scheduler_started",
-        tickMs: this.tickMs,
-        initial: this.currentAllocation,
-        forceOverride: FORCE_ALLOC_OVERRIDE
-          ? {
-              discovery: DISCOVERY_ALLOC_OVERRIDE,
-              hydration: HYDRATION_ALLOC_OVERRIDE,
-              rank: RANK_ALLOC_OVERRIDE,
-            }
-          : null,
-      }),
-    );
-
-    void this.applyAllocation(this.currentAllocation).catch((error) => {
-      console.error("[adaptive-budget] initial allocation failed", error);
-    });
-
-    this.intervalHandle = setInterval(() => {
-      void this.tick();
-    }, this.tickMs);
-  }
-
-  async stop(): Promise<void> {
-    if (this.intervalHandle) {
-      clearInterval(this.intervalHandle);
-      this.intervalHandle = null;
-    }
-  }
-
-  private async tick(): Promise<void> {
-    try {
-      const rawSnapshots = await this.getSnapshots();
-      this.lastHydrationWaitingChildren = rawSnapshots.hydration.hydrationWaitingChildren ?? 0;
-      const snapshots = smoothPipelineSnapshots(rawSnapshots, this.emaSignals);
-      const newAlloc = computeAllocation(snapshots);
-      const scores = scorePipelines(snapshots);
-      const prev = this.currentAllocation;
-      const now = Date.now();
-      const rebalanceDue =
-        this.lastRebalanceAtMs == null ||
-        now - this.lastRebalanceAtMs >= MIN_REBALANCE_INTERVAL_MS;
-
-      if (rebalanceDue && isSignificantAllocationChange(prev, newAlloc)) {
-        await this.applyAllocation(newAlloc);
-        this.currentAllocation = newAlloc;
-        this.lastRebalanceAtMs = now;
-        this.rebalanceTimestampsMs.push(now);
-
-        console.log(
-          JSON.stringify({
-            msg: "adaptive_budget_rebalanced",
-            prev: {
-              discovery: prev.discovery,
-              hydration: prev.hydration,
-              rank: prev.rank,
-              totalReq: prev.totalReq,
-            },
-            next: {
-              discovery: newAlloc.discovery,
-              hydration: newAlloc.hydration,
-              rank: newAlloc.rank,
-              totalReq: newAlloc.totalReq,
-            },
-            signals: {
-              hydrationWaiting: snapshots.hydration.queueWaiting,
-              hydrationWaitingChildren: this.lastHydrationWaitingChildren,
-              rankWaiting: snapshots.rank.queueWaiting,
-              hydrationActive: snapshots.hydration.queueActive,
-              rankScore: scores.rank,
-              discoveryScore: scores.discovery,
-            },
-          }),
-        );
-      }
-
-      await maybeFillRankBudget(snapshots, newAlloc).then((filled) => {
-        this.recordRankFill(filled);
-      });
-    } catch (error) {
-      console.error(
-        JSON.stringify({
-          msg: "adaptive_budget_tick_failed",
-          err: error instanceof Error ? error.message : String(error),
-        }),
-      );
-    }
-  }
 }

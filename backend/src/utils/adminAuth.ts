@@ -1,8 +1,8 @@
-import { createHash, timingSafeEqual } from 'crypto'
 import type { NextFunction, Request, RequestHandler, Response } from 'express'
 import { readBearerToken, resolveUser } from '../routes/userAuth.js'
 import { isDevelopmentEnv } from './env.js'
 import { createFailureLimiter } from './httpRateLimit.js'
+import { safeEqual } from './secrets.js'
 
 function parseBasicAuth(authHeader: string): { username: string; password: string } | null {
   const [scheme, token] = authHeader.split(' ')
@@ -15,13 +15,6 @@ function parseBasicAuth(authHeader: string): { username: string; password: strin
   } catch {
     return null
   }
-}
-
-/** Constant-time string comparison (hashing first so lengths never leak). */
-function safeEqual(a: string, b: string): boolean {
-  const ha = createHash('sha256').update(a).digest()
-  const hb = createHash('sha256').update(b).digest()
-  return timingSafeEqual(ha, hb)
 }
 
 // 10 bad credentials in 15 minutes from one IP => locked out for the rest of the window.

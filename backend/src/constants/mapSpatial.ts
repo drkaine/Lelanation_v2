@@ -21,7 +21,6 @@ export const CAMP_POSITIONS: Record<string, { x: number; y: number }> = {
   baron: { x: 4900, y: 10400 },
 };
 
-export const EARLY_JUNGLE_PATH_MS = 360_000;
 /** Fenêtre max pour le premier cycle complet (jusqu'au scuttler ou 10 min). */
 export const FIRST_JUNGLE_CLEAR_MAX_MS = 600_000;
 export const MAX_JUNGLE_PATH_CAMPS = 8;

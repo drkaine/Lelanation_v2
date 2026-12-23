@@ -3,9 +3,6 @@ import { getStatsLimits } from './StatsLimitsService.js'
 const VALID_LANES = new Set(['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'SUPPORT'] as const)
 const GLOBAL_RANK_KEY = 'GLOBAL'
 
-/** Min games for a champion to be "eligible" when computing average winrate vs opponent (Delta method). */
-export const MATCHUP_DELTA_MIN_GAMES_ELIGIBLE = 1
-
 interface MatchParticipantForMatchup {
   championId?: number
   teamId?: number | null
@@ -221,21 +218,6 @@ function buildMatchupRows(params: {
   return [...rows.values()]
 }
 
-export async function ingestMatchupTierScoresFromMatch(params: {
-  gameVersion: string | null | undefined
-  matchRank: string | null | undefined
-  participants: MatchParticipantForMatchup[]
-}): Promise<void> {
-  const patch = patchFromGameVersion(params.gameVersion)
-  if (!patch) return
-  const rows = buildMatchupRows({
-    patch,
-    matchRank: params.matchRank ?? null,
-    participants: params.participants,
-  })
-  void rows
-}
-
 /** Stub: table matchup_tier_scores removed. Returns zero rows. */
 export async function rebuildMatchupTierScores(options: {
   patch: string
@@ -288,4 +270,3 @@ export const __testables = {
   matchupScoreFromDeltaAndWeight,
   computeDelta,
 }
-

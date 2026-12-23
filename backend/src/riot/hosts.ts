@@ -27,11 +27,6 @@ export function toPlatformHost(platform: string): string {
   return `https://${key}.api.riotgames.com`;
 }
 
-/** @deprecated use toRegionalHost — hostname only */
-export function getRegionalHost(platform: string): string {
-  return toRegionalHost(platform).replace(/^https:\/\//, "");
-}
-
 /** @deprecated use toPlatformHost — hostname only */
 export function getPlatformHost(platform: string): string {
   return toPlatformHost(platform).replace(/^https:\/\//, "");

@@ -38,7 +38,20 @@ const ALLOWED_RATIO_STATS = new Set([
   'bonusMagicResist',
   'critChance',
   'critDamage',
+  'cooldownReduction',
+  'bonusAttackRange',
   'maxMana',
+  'attackSpeed',
+  'bonusAttackSpeed',
+  'moveSpeed',
+  'bonusMoveSpeed',
+  'lethality',
+  'lifeSteal',
+  'currentHP',
+  'missingHP',
+  'targetMaxHP',
+  'targetCurrentHP',
+  'targetMissingHP',
 ])
 
 /**
@@ -51,6 +64,9 @@ const KNOWN_TEXT_ANOMALIES = new Set(['Sett|P|descriptionText', 'Tryndamere|Q|de
 
 const NUMBER_SERIES_RE = /(?:\d+(?:\.\d+)?\s*\/\s*){2,}\d+(?:\.\d+)?/g
 
+/** Fin d'une plage « 0.8/0.9/1 à 1.6/1.8/2 sec » : l'unité suit la seconde série. */
+const RANGE_END_RE = /^\s*(?:à|to)\s*(?:\d+(?:\.\d+)?\s*\/\s*)+\d+(?:\.\d+)?/
+
 /** Miroir de l'audit du générateur (auditDescriptionText). */
 function auditDescriptionText(text: string): string[] {
   const issues: string[] = []
@@ -60,7 +76,7 @@ function auditDescriptionText(text: string): string[] {
     const fractionCount = values.filter(v => v < 1).length
     if (fractionCount < 2 || values.some(v => v >= 3)) continue
     const end = (match.index ?? 0) + match[0].length
-    const tail = text.slice(end, end + 8)
+    const tail = text.slice(end).replace(RANGE_END_RE, '')
     if (/^\s*%/.test(tail) || /^\s*(?:sec|s\b)/.test(tail)) continue
     issues.push(`fraction sans %: ${match[0].slice(0, 30)}`)
   }
@@ -80,7 +96,7 @@ interface ExportedChampion {
     calculations?: Array<{
       key: string
       baseValues?: number[]
-      ratios?: Array<{ stat: string; coefficient: number[] }>
+      ratios?: Array<{ stat: string; per?: string; coefficient: number[] }>
     }>
   }>
 }
@@ -206,8 +222,9 @@ describe.each(LOCALES)(`exports champions ${currentVersion} — %s`, locale => {
             }
           }
           for (const ratio of calc.ratios ?? []) {
-            if (!ALLOWED_RATIO_STATS.has(ratio.stat)) {
-              broken.push(`${champion.id} ${spell.slot} ${calc.key}: stat inconnue "${ratio.stat}"`)
+            for (const stat of [ratio.stat, ratio.per ?? ratio.stat]) {
+              if (ALLOWED_RATIO_STATS.has(stat)) continue
+              broken.push(`${champion.id} ${spell.slot} ${calc.key}: stat inconnue "${stat}"`)
             }
             if (
               !Array.isArray(ratio.coefficient) ||

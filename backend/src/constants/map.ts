@@ -5,12 +5,6 @@
 
 export const TOWER_AGGRO_RADIUS = 850;
 
-export const LANE_ZONES = {
-  TOP: { minX: 0, maxX: 5500, minY: 9000, maxY: 15000 },
-  BOTTOM: { minX: 9000, maxX: 15000, minY: 0, maxY: 5500 },
-  MIDDLE: { minX: 3500, maxX: 11500, minY: 3500, maxY: 11500 },
-} as const;
-
 export type LaneZone = "TOP" | "MIDDLE" | "BOTTOM" | "JUNGLE";
 
 export function getLaneZone(x: number, y: number): LaneZone {

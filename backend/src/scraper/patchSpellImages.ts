@@ -5,7 +5,7 @@ import { join } from 'path';
 import { fetchBinary } from './fetcher.js';
 import { buildPatchNotesPublicPath } from '../utils/fileWriter.js';
 import { logger } from '../utils/logger.js';
-import type { EntityChanges, Locale, StatChange } from './types.js';
+import type { EntityChanges, StatChange } from './types.js';
 import { extractPatchImageSrc } from './entityIds.js';
 import { extractPatchCdnVersion } from './patchEntityImages.js';
 
@@ -254,8 +254,4 @@ export async function cacheSpellImages(
   }
 
   return results;
-}
-
-export function localeToGameLang(locale: Locale): string {
-  return locale === 'fr-FR' ? 'fr_FR' : 'en_US';
 }

@@ -62,6 +62,23 @@ const garenR = {
 const stats: Record<string, number> = { totalAD: 200, AP: 100, bonusHP: 1000 }
 const statValue = (stat: string) => stats[stat] ?? 0
 
+describe('ratio de deux stats', () => {
+  it('compte AD × chances de critique dans les dégâts', () => {
+    const source = {
+      calculations: [
+        {
+          key: 'Bolt',
+          baseValues: [10],
+          ratios: [{ stat: 'totalAD', per: 'critChance', coefficient: [0.5] }],
+        },
+      ],
+    }
+    const parts = parseTooltipDamageParts('<physicalDamage>{{ bolt }}</physicalDamage>')
+    const read = (stat: string) => (stat === 'critChance' ? 0.25 : 200)
+    expect(resolveDamageProfile(source, parts, 0, read).flat.physical).toBe(35)
+  })
+})
+
 describe('parseTooltipDamageParts', () => {
   it('reads flat and % max health parts with their tag type', () => {
     expect(parseTooltipDamageParts(urgotPassive.tooltipRaw)).toEqual([

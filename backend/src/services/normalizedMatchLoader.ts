@@ -108,10 +108,3 @@ export async function loadIngestionPayloadFromNormalizedTables(
 
   return payload;
 }
-
-export async function normalizedMatchExists(riotMatchId: string): Promise<boolean> {
-  const rows = await sql<{ riot_match_id: string }[]>`
-    SELECT riot_match_id FROM matchs WHERE riot_match_id = ${riotMatchId} LIMIT 1
-  `;
-  return rows.length > 0;
-}

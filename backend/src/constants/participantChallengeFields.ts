@@ -11,13 +11,6 @@ export const DEPRECATED_CHALLENGE_KEYS = new Set<string>([
   'soloTurretsLategame',
 ])
 
-export function challengeKeyToColumn(key: string): string {
-  return key
-    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
-    .replace(/[^a-zA-Z0-9_]/g, '_')
-    .toLowerCase()
-}
-
 export type ChallengeExtraValue = number | boolean
 
 /** Numeric / boolean challenge entries without a dedicated participants column. */

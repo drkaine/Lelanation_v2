@@ -3,47 +3,7 @@
  * Cron here only refreshes archive housekeeping (no ingest replay).
  */
 import { queryRawUnsafe, isDatabaseConfigured } from '../db/query.js'
-import { createRiotPollerLogger } from '../utils/riotPollerLogger.js'
 import { snapshotFilterSql, snapshotRankTiers, snapshotRole } from '../stats/snapshotFilterSql.js'
-
-type Logger = ReturnType<typeof createRiotPollerLogger>
-
-export function getPreviousUtcCalendarDayWindow(now: Date = new Date()): {
-  windowStart: Date
-  windowEnd: Date
-  dateOfGame: Date
-} {
-  const y = now.getUTCFullYear()
-  const mon = now.getUTCMonth()
-  const d = now.getUTCDate()
-  const windowEnd = new Date(Date.UTC(y, mon, d, 0, 0, 0, 0))
-  const windowStart = new Date(Date.UTC(y, mon, d - 1, 0, 0, 0, 0))
-  const dateOfGame = new Date(Date.UTC(y, mon, d - 1, 0, 0, 0, 0))
-  return { windowStart, windowEnd, dateOfGame }
-}
-
-/** Poller writes snapshots incrementally; batch replay from ingest is removed. */
-export async function runChampionTierSnapshotForWindow(_params: {
-  windowStart: Date
-  windowEnd: Date
-  dateOfGame: Date
-  logger?: Logger
-}): Promise<{ insertedEstimate: number }> {
-  return { insertedEstimate: 0 }
-}
-
-export async function archiveChampionTierDailySnapshotsInDateRange(
-  startInclusive: string,
-  endExclusive: string,
-): Promise<{ archivedRowCount: number }> {
-  if (!isDatabaseConfigured()) return { archivedRowCount: 0 }
-  const ymd = /^\d{4}-\d{2}-\d{2}$/
-  if (!ymd.test(startInclusive) || !ymd.test(endExclusive)) {
-    throw new Error('Invalid date range (expected YYYY-MM-DD)')
-  }
-  if (endExclusive <= startInclusive) return { archivedRowCount: 0 }
-  return { archivedRowCount: 0 }
-}
 
 export interface ChampionTierSnapshotRow {
   dateOfGame: string
@@ -194,4 +154,3 @@ export async function getChampionTierDailySnapshotDateBounds(): Promise<{
     maxDate: row.max_date.toISOString().slice(0, 10),
   }
 }
-

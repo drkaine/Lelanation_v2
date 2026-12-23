@@ -6,7 +6,8 @@ vi.mock('../../../src/db/query.js', () => ({
   queryRawUnsafe,
   isDatabaseConfigured: () => true,
 }));
-vi.mock('../../../src/services/statsAggArchive.js', () => ({
+vi.mock('../../../src/services/statsAggArchive.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../src/services/statsAggArchive.js')>()),
   matchVersionedAggFrom: vi.fn(async (table: string, _patch: string, alias: string) => `${table} ${alias}`),
   sqlAggUnionAllLiveAndArchives: vi.fn(async (table: string, alias: string) => `${table} ${alias}`),
   normalizePatchMajorMinor: (p: string) => p,

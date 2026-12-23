@@ -81,20 +81,57 @@ const RATIO_STAT_MAP: Record<string, string> = {
   mana: 'maxMana',
 }
 
+/** Bin mStat → stat totale (identifiants relevés sur les bins des 173 champions). */
 const BIN_STAT_MAP: Record<number, string> = {
   0: 'AP',
-  1: 'bonusArmor',
+  1: 'armor',
   2: 'totalAD',
-  3: 'armor',
-  4: 'magicResist',
-  5: 'bonusAD',
-  6: 'bonusMagicResist',
+  4: 'attackSpeed',
+  6: 'magicResist',
+  7: 'moveSpeed',
   8: 'critChance',
   9: 'critDamage',
-  10: 'maxMana',
-  11: 'totalHP',
-  12: 'bonusHP',
+  10: 'cooldownReduction',
+  12: 'totalHP',
+  13: 'currentHP',
+  14: 'currentHPPercent',
+  15: 'missingHP',
+  16: 'missingHPPercent',
+  18: 'lifeSteal',
+  29: 'lethality',
+  31: 'attackRange',
 }
+
+/** Stat totale → sa part bonus (mStatFormula 2). */
+const BONUS_STAT_MAP: Record<string, string> = {
+  armor: 'bonusArmor',
+  totalAD: 'bonusAD',
+  attackSpeed: 'bonusAttackSpeed',
+  magicResist: 'bonusMagicResist',
+  moveSpeed: 'bonusMoveSpeed',
+  totalHP: 'bonusHP',
+  attackRange: 'bonusAttackRange',
+  critDamage: 'bonusCritDamage',
+}
+
+/** Drapeau (haché) d'une partie dont la stat est lue sur la cible, pas sur le lanceur. */
+const TARGET_STAT_FLAG = '{a8cb9c14}'
+
+/** Stat du lanceur → même stat lue sur la cible. */
+const TARGET_STAT_MAP: Record<string, string> = {
+  totalHP: 'targetMaxHP',
+  currentHP: 'targetCurrentHP',
+  missingHP: 'targetMissingHP',
+}
+
+/** PV max × fraction de PV → la stat de vie correspondante. */
+const HEALTH_FRACTION_MAP: Record<string, string> = {
+  currentHPPercent: 'currentHP',
+  missingHPPercent: 'missingHP',
+}
+
+/** Stat non identifiée ou sans ratio possible : aucun ratio plutôt qu'un faux ratio d'AP. */
+const UNKNOWN_BIN_STAT = 'unknown'
 
 /** Default critical strike damage multiplier (patch 26.01+). Not in Data Dragon champion stats. */
 const BASE_CRIT_DAMAGE_MULTIPLIER = 2
@@ -107,6 +144,9 @@ const DEFAULT_BIN_STAT_VALUES: Record<string, number> = {
   bonusAD: 0,
   AP: 0,
 }
+
+/** Dégâts critiques : comptés à leur valeur par défaut (2, dont 0 de bonus). */
+const CRIT_DAMAGE_STATS = new Set(['critDamage', 'bonusCritDamage'])
 
 function defaultBinStatValue(stat: string): number {
   return DEFAULT_BIN_STAT_VALUES[stat] ?? 0
@@ -125,7 +165,7 @@ function resolveBinStat(rawStat: unknown, fallback: string = 'AP'): string {
   if (rawStat == null || rawStat === '') return fallback
   const statId = Number(rawStat)
   if (!Number.isFinite(statId) || statId < 0) return fallback
-  return BIN_STAT_MAP[statId] ?? fallback
+  return BIN_STAT_MAP[statId] ?? UNKNOWN_BIN_STAT
 }
 
 /**
@@ -133,14 +173,32 @@ function resolveBinStat(rawStat: unknown, fallback: string = 'AP'): string {
  * Ex. Aatrox Q/W : mStat 2 sans mStatFormula → AD total (confirmé wiki).
  */
 function applyBinStatFormula(stat: string, part: Record<string, unknown>): string {
-  const formula = Number(part.mStatFormula ?? 0)
-  if (formula === 2) {
-    if (stat === 'totalAD') return 'bonusAD'
-    if (stat === 'armor') return 'bonusArmor'
-    if (stat === 'magicResist') return 'bonusMagicResist'
-    if (stat === 'totalHP') return 'bonusHP'
-  }
-  return stat
+  return Number(part.mStatFormula ?? 0) === 2 ? (BONUS_STAT_MAP[stat] ?? stat) : stat
+}
+
+/** Stat d'une partie de calcul : formule bonus et cible comprises. */
+function resolvePartStat(part: Record<string, unknown>): string {
+  const stat = resolveBinStat(part.mStat)
+  if (part[TARGET_STAT_FLAG]) return TARGET_STAT_MAP[stat] ?? UNKNOWN_BIN_STAT
+  return applyBinStatFormula(stat, part)
+}
+
+/** Dans un produit de stats : la stat de dégâts d'abord, le critique en dernier. */
+function productRank(stat: string): number {
+  if (stat.startsWith('crit')) return 2
+  return stat === 'AP' || stat === 'totalAD' || stat === 'bonusAD' ? 0 : 1
+}
+
+/** Produit de stats → la stat et son éventuel multiplicateur ; UNKNOWN_BIN_STAT au-delà de deux. */
+function reduceStatProduct(stats: string[]): { stat: string; per?: string } {
+  const fraction = stats.find((stat) => stat in HEALTH_FRACTION_MAP)
+  const reduced =
+    fraction && stats.includes('totalHP')
+      ? stats.filter((stat) => stat !== fraction).map((stat) => (stat === 'totalHP' ? HEALTH_FRACTION_MAP[fraction]! : stat))
+      : [...stats]
+  if (reduced.length > 2) return { stat: UNKNOWN_BIN_STAT }
+  const [stat = UNKNOWN_BIN_STAT, per] = reduced.sort((a, b) => productRank(a) - productRank(b))
+  return per ? { stat, per } : { stat }
 }
 
 function asObject(value: unknown): Record<string, unknown> {
@@ -205,7 +263,21 @@ function ratioStatDisplayLabel(stat: string): string {
     magicResist: 'Magic Resist',
     totalHP: 'max Health',
     bonusHP: 'bonusHP',
+    currentHP: 'current Health',
+    missingHP: 'missing Health',
+    targetMaxHP: 'target max Health',
+    targetCurrentHP: 'target current Health',
+    targetMissingHP: 'target missing Health',
+    lifeSteal: 'Life Steal',
     maxMana: 'max Mana',
+    attackSpeed: 'Attack Speed',
+    bonusAttackSpeed: 'bonus Attack Speed',
+    moveSpeed: 'Move Speed',
+    bonusMoveSpeed: 'bonus Move Speed',
+    lethality: 'Lethality',
+    critChance: 'Crit Chance',
+    cooldownReduction: 'Cooldown Reduction',
+    bonusAttackRange: 'bonus Attack Range',
   }
   return labels[stat] ?? stat
 }
@@ -216,40 +288,37 @@ function ratioScaleClass(stat: string): string | null {
   if (stat === 'totalAD' || stat === 'bonusAD') return 'scale-ad'
   if (stat === 'AP') return 'scale-ap'
   if (stat === 'maxMana') return 'scale-mana'
-  if (stat === 'totalHP' || stat === 'bonusHP') return 'scale-hp'
+  if (stat.endsWith('HP')) return 'scale-hp'
   return null
 }
 
-function formatRatioSuffix(
-  ratio: {
-    stat: string
-    coefficient: number[]
-  },
-  options?: { html?: boolean }
-): string {
-  const coeffs = ratio.coefficient.filter((c) => Number.isFinite(c) && c !== 0)
-  if (coeffs.length === 0) return ''
+type StatRatio = { stat: string; coefficient: number[]; per?: string }
+
+/** Stats comprises entre 0 et 1 : un gros coefficient s'y lit « 23 × », pas « 2300 % ». */
+const UNIT_STATS = new Set(['critChance', 'cooldownReduction'])
+
+/** « 57.5% AD × Crit Chance » ; le signe est rendu à part. */
+function formatRatioAmount(ratio: Pick<StatRatio, 'stat' | 'per'>, coefficients: number[]): string {
+  const label = [ratio.stat, ratio.per].flatMap((stat) => (stat ? [ratioStatDisplayLabel(stat)] : [])).join(' × ')
+  const magnitudes = coefficients.map(Math.abs)
+  if (UNIT_STATS.has(ratio.stat) && magnitudes.some((value) => value >= 5)) {
+    return `${formatValueSeries(magnitudes, ' / ')} × ${label}`
+  }
+  return `${formatValueSeries(magnitudes.map((value) => value * 100), ' / ')}% ${label}`
+}
+
+function formatRatioSuffix(ratio: StatRatio, options?: { html?: boolean }): string {
+  const coeffs = ratio.coefficient.filter(Number.isFinite)
+  const sign = Math.sign(coeffs.find((c) => c !== 0) ?? 0)
+  if (sign === 0) return ''
   if (ratio.stat === 'critDamage') {
     const pct = formatValueSeries(coeffs.map((c) => (c <= 1 ? c * 100 : c)))
     const text = `${pct}%`
     return options?.html ? `<span class="tooltip-tag tooltip-tag-crit">${text}</span>` : text
   }
-  const statLabel = ratioStatDisplayLabel(ratio.stat)
-  let text = ''
-  if (coeffs.every((c) => c === coeffs[0])) {
-    const pct = formatResolvedNumber(coeffs[0] * 100)
-    text = `(+ ${pct}% ${statLabel})`
-  } else {
-    const pctSeries = formatValueSeries(
-      coeffs.map((c) => c * 100),
-      ' / '
-    )
-    text = `(+ ${pctSeries}% ${statLabel})`
-  }
-  if (!options?.html) return text
-  const scaleClass = ratioScaleClass(ratio.stat)
-  if (!scaleClass) return text
-  return `<span class="tooltip-tag ${scaleClass}">${text}</span>`
+  const text = `(${sign < 0 ? '-' : '+'} ${formatRatioAmount(ratio, coeffs)})`
+  const scaleClass = options?.html ? ratioScaleClass(ratio.stat) : null
+  return scaleClass ? `<span class="tooltip-tag ${scaleClass}">${text}</span>` : text
 }
 
 function ratioTypeForStat(stat: string): 'physical' | 'magic' | 'true' {
@@ -369,12 +438,16 @@ const ZERO_AD_GROWTH_WHITELIST = new Set(['Senna'])
 
 const VALID_RATIO_STATS = new Set([
   ...Object.values(BIN_STAT_MAP),
-  'AP',
+  ...Object.values(BONUS_STAT_MAP),
+  ...Object.values(TARGET_STAT_MAP),
   'maxMana',
   'maxHealth',
 ])
 
 const NUMBER_SERIES_RE = /(?:\d+(?:\.\d+)?\s*\/\s*){2,}\d+(?:\.\d+)?/g
+
+/** Fin d'une plage « 0.8/0.9/1 à 1.6/1.8/2 sec » : l'unité suit la seconde série. */
+const RANGE_END_RE = /^\s*(?:à|to)\s*(?:\d+(?:\.\d+)?\s*\/\s*)+\d+(?:\.\d+)?/
 
 /**
  * Détecte les anomalies de rendu dans un texte de description : « %% » et
@@ -389,7 +462,7 @@ function auditDescriptionText(text: string): string[] {
     const values = (match[0].match(/\d+(?:\.\d+)?/g) ?? []).map(Number)
     const fractionCount = values.filter((v) => v < 1).length
     if (fractionCount < 2 || values.some((v) => v >= 3)) continue
-    const tail = text.slice((match.index ?? 0) + match[0].length, (match.index ?? 0) + match[0].length + 8)
+    const tail = text.slice((match.index ?? 0) + match[0].length).replace(RANGE_END_RE, '')
     if (/^\s*%/.test(tail) || /^\s*(?:sec|s\b)/.test(tail)) continue
     issues.push(`fraction sans %: ${match[0].slice(0, 30)}`)
   }
@@ -572,8 +645,22 @@ type BinCalculationBuildOptions = {
   precision?: number
   binSpell?: Record<string, unknown>
   ddSpell?: ChampionSpell
+  /** Bin complet du champion : un calcul peut lire la DataValue d'un autre sort. */
+  championBin?: ChampionBinJson | null
 }
 
+/** Contribution = coefficient × stat, multipliée par la stat `per` si elle est là. */
+type BinRatio = StatRatio & { type: 'physical' | 'magic' | 'true' }
+
+type BuiltBinCalculation = {
+  expression: string
+  expressionHtml: string
+  baseValues: number[]
+  ratios: BinRatio[]
+  displayAsPercent: boolean
+}
+
+/** `mEffectIndex` commence à 1, comme les effets de Data Dragon. */
 function extractBinEffectAmountValues(
   binSpell: Record<string, unknown>,
   effectIndex: number,
@@ -581,14 +668,7 @@ function extractBinEffectAmountValues(
 ): number[] {
   const raw = binSpell.mEffectAmount
   if (!Array.isArray(raw) || effectIndex < 0) return []
-  const readAt = (idx: number): number[] => {
-    if (idx < 0 || idx >= raw.length) return []
-    const entry = asObject(raw[idx])
-    return trimByMaxRank(parseNumberArray(entry.value), maxRank)
-  }
-  const direct = readAt(effectIndex)
-  if (direct.length > 0) return direct
-  return readAt(effectIndex - 1)
+  return trimByMaxRank(parseNumberArray(asObject(raw[effectIndex - 1]).value), maxRank)
 }
 
 function extractDDragonEffectValues(
@@ -606,50 +686,27 @@ function resolveEffectValueSeries(
   options: BinCalculationBuildOptions
 ): number[] {
   const maxRank = Number(options.maxRank ?? DEFAULT_ABILITY_MAX_RANK)
-  const fromDd = extractDDragonEffectValues(options.ddSpell, effectIndex, maxRank)
-  if (fromDd.length > 0) return fromDd
-  const binSpell = asObject(options.binSpell)
-  return extractBinEffectAmountValues(binSpell, effectIndex, maxRank)
+  const fromBin = extractBinEffectAmountValues(asObject(options.binSpell), effectIndex, maxRank)
+  return fromBin.length > 0 ? fromBin : extractDDragonEffectValues(options.ddSpell, effectIndex, maxRank)
 }
 
-function breakpointUsesAdditiveBonus(part: Record<string, unknown>): boolean {
-  const breakpoints = Array.isArray(part.mBreakpoints) ? part.mBreakpoints : []
-  return breakpoints.some((raw) => {
-    const bp = asObject(raw)
-    return bp.mAdditionalBonusAtThisLevel != null
-  })
-}
-
-function bonusPerLevelAtCharLevel(part: Record<string, unknown>, level: number): number {
-  let bonus = Number(part.mInitialBonusPerLevel ?? part.mBonusPerLevel ?? 0)
-  const breakpoints = Array.isArray(part.mBreakpoints) ? part.mBreakpoints : []
-  for (const raw of breakpoints) {
-    const bp = asObject(raw)
-    if (level >= Number(bp.mLevel ?? 0) && bp.mBonusPerLevelAtAndAfter != null) {
-      bonus = Number(bp.mBonusPerLevelAtAndAfter)
-    }
-  }
-  return bonus
-}
-
+/**
+ * Chaque niveau gagné ajoute le bonus par niveau en cours ; un palier le remplace (0 si absent)
+ * et peut ajouter, une seule fois, son propre bonus.
+ */
 function valueAtCharLevelFromBreakpoints(part: Record<string, unknown>, level: number): number {
-  if (breakpointUsesAdditiveBonus(part)) {
-    let value = Number(part.mLevel1Value ?? 0)
-    const breakpoints = Array.isArray(part.mBreakpoints) ? part.mBreakpoints : []
-    for (const raw of breakpoints) {
-      const bp = asObject(raw)
-      if (level >= Number(bp.mLevel ?? 0)) {
-        value += Number(bp.mAdditionalBonusAtThisLevel ?? 0)
-      }
+  const breakpoints = (Array.isArray(part.mBreakpoints) ? part.mBreakpoints : []).map(asObject)
+  let perLevel = Number(part.mInitialBonusPerLevel ?? part.mBonusPerLevel ?? 0)
+  let value = Number(part.mLevel1Value ?? 0)
+  for (let charLevel = 1; charLevel <= level; charLevel += 1) {
+    for (const bp of breakpoints) {
+      if (Number(bp.mLevel ?? 1) !== charLevel) continue
+      perLevel = Number(bp.mBonusPerLevelAtAndAfter ?? 0)
+      value += Number(bp.mAdditionalBonusAtThisLevel ?? 0)
     }
-    return value
+    if (charLevel > 1) value += perLevel
   }
-  const start = Number(part.mLevel1Value ?? 0)
-  let total = start
-  for (let charLevel = 2; charLevel <= level; charLevel += 1) {
-    total += bonusPerLevelAtCharLevel(part, charLevel)
-  }
-  return total
+  return value
 }
 
 function renderByCharLevelBreakpointsSeries(
@@ -729,6 +786,11 @@ function findCalculationByKey(
   return null
 }
 
+/** Sort sous condition de buff : on affiche la valeur sans le buff, l'autre seulement à défaut. */
+function conditionalReferenceKey(calculation: Record<string, unknown>): string {
+  return String(calculation.mDefaultGameCalculation ?? calculation.mConditionalGameCalculation ?? '')
+}
+
 function resolveReferencedCalculationValues(
   calculationKey: string,
   dataValues: Array<{ name: string; values: number[] }>,
@@ -740,7 +802,7 @@ function resolveReferencedCalculationValues(
 
   const refType = String(ref.__type ?? '')
   if (refType === 'GameCalculationConditional') {
-    const namedRef = String(ref.mConditionalGameCalculation ?? ref.mDefaultGameCalculation ?? '')
+    const namedRef = conditionalReferenceKey(ref)
     if (namedRef) {
       return resolveReferencedCalculationValues(namedRef, dataValues, options)
     }
@@ -802,11 +864,67 @@ function multiplyValueSeries(series: number[][]): number[] {
   return out
 }
 
-function evaluateCalculationPartValues(
+function addValueSeries(series: number[][]): number[] {
+  const filled = series.filter((entry) => entry.length > 0)
+  return Array.from({ length: Math.max(0, ...filled.map((entry) => entry.length)) }, (_, index) =>
+    filled.reduce((sum, entry) => sum + entry[Math.min(index, entry.length - 1)]!, 0)
+  )
+}
+
+function subpartsOf(part: Record<string, unknown>): Record<string, unknown>[] {
+  const subparts = Array.isArray(part.mSubparts) ? part.mSubparts : [part.mPart1, part.mPart2].filter(Boolean)
+  return subparts.map(asObject)
+}
+
+/** Bornes d'un plafonnement ; un plancher absent vaut 0, un plafond absent ou nul n'en est pas un. */
+function clampValue(part: Record<string, unknown>, value: number): number {
+  return Math.min(Number(part.mCeiling ?? Number.POSITIVE_INFINITY), Math.max(Number(part.mFloor ?? 0), value))
+}
+
+/**
+ * Riot décrit certaines courbes par niveau avec des noms de DataValues au lieu de nombres
+ * (types et champs hachés dans les bins). On les ramène aux types numériques équivalents.
+ */
+function resolveNamedLevelPart(
   part: Record<string, unknown>,
+  dataValues: Array<{ name: string; values: number[] }>
+): Record<string, unknown> {
+  const valueOf = (name: unknown): number | undefined =>
+    firstValuesFromDataValues(dataValues, String(name ?? ''))?.[0]
+
+  switch (part.__type) {
+    case '{ee18a47b}': {
+      const [start, end] = [valueOf(part.StartDataValue), valueOf(part.EndDataValue)]
+      if (start == null || end == null) return part
+      return { __type: 'ByCharLevelInterpolationCalculationPart', mStartValue: start, mEndValue: end }
+    }
+    case '{b22609db}':
+    case '{4ce08984}': {
+      const level1 = valueOf(part['{91d404a5}'])
+      if (level1 == null) return part
+      const breakpoints = Array.isArray(part['{9823b29a}']) ? part['{9823b29a}'] : []
+      return {
+        __type: 'ByCharLevelBreakpointsCalculationPart',
+        mLevel1Value: level1,
+        mInitialBonusPerLevel: valueOf(part['{bbd778a2}'] ?? part['{b2cd0eb0}']),
+        mBreakpoints: breakpoints.map(asObject).map((breakpoint) => ({
+          mLevel: breakpoint.level,
+          mAdditionalBonusAtThisLevel: valueOf(breakpoint['{ae9b464d}']),
+          mBonusPerLevelAtAndAfter: valueOf(breakpoint['{b0d8b2ac}']),
+        })),
+      }
+    }
+    default:
+      return part
+  }
+}
+
+function evaluateCalculationPartValues(
+  rawPart: Record<string, unknown>,
   dataValues: Array<{ name: string; values: number[] }>,
   options: BinCalculationBuildOptions
 ): number[] {
+  const part = resolveNamedLevelPart(rawPart, dataValues)
   const partType = String(part.__type ?? '')
   const binSpell = options.binSpell ?? {}
   const maxRank = Number(options.maxRank ?? 5)
@@ -857,53 +975,27 @@ function evaluateCalculationPartValues(
     const effectIndex = Number(part.mEffectIndex ?? -1)
     return resolveEffectValueSeries(effectIndex, { ...options, binSpell, maxRank })
   }
-  if (partType === 'ClampSubPartsCalculationPart') {
-    const subparts = Array.isArray(part.mSubparts) ? part.mSubparts : []
-    const series = subparts
-      .map((subpart) => evaluateCalculationPartValues(asObject(subpart), dataValues, options))
-      .filter((entry) => entry.length > 0)
-    const merged = series.length === 1 ? series[0] : multiplyValueSeries(series)
-    const floor = Number(part.mFloor ?? Number.NEGATIVE_INFINITY)
-    const ceiling = Number(part.mCeiling ?? Number.POSITIVE_INFINITY)
-    return merged.map((value) => Math.min(ceiling, Math.max(floor, value)))
+  if (partType === 'PercentageOfBuffNameElapsed') {
+    // Part de la durée du buff écoulée : 0 au lancement du sort.
+    return Array.from({ length: maxRank }, () => 0)
   }
-  if (partType === 'ProductOfSubPartsCalculationPart') {
-    const subparts = Array.isArray(part.mSubparts)
-      ? part.mSubparts
-      : [part.mPart1, part.mPart2].filter(Boolean)
-    const series = subparts
-      .map((subpart) => evaluateCalculationPartValues(asObject(subpart), dataValues, options))
+  if (/^(?:Clamp|ProductOf|SumOf)SubPartsCalculationPart$/.test(partType)) {
+    const series = subpartsOf(part)
+      .map((subpart) => evaluateCalculationPartValues(subpart, dataValues, options))
       .filter((entry) => entry.length > 0)
-    return multiplyValueSeries(series)
-  }
-  if (partType === 'SumOfSubPartsCalculationPart') {
-    const subparts = Array.isArray(part.mSubparts)
-      ? part.mSubparts
-      : [part.mPart1, part.mPart2].filter(Boolean)
-    const series = subparts
-      .map((subpart) => evaluateCalculationPartValues(asObject(subpart), dataValues, options))
-      .filter((entry) => entry.length > 0)
-    if (series.length === 0) return []
-    const limit = Math.max(...series.map((entry) => entry.length))
-    const out: number[] = []
-    for (let i = 0; i < limit; i += 1) {
-      let sum = 0
-      for (const entry of series) {
-        sum += entry[Math.min(i, entry.length - 1)] ?? 0
-      }
-      out.push(sum)
-    }
-    return out
+    if (partType === 'ProductOfSubPartsCalculationPart') return multiplyValueSeries(series)
+    const sum = addValueSeries(series)
+    return partType === 'ClampSubPartsCalculationPart' ? sum.map((value) => clampValue(part, value)) : sum
   }
   if (partType === 'StatByCoefficientCalculationPart') {
-    const stat = resolveBinStat(part.mStat, 'AP')
+    const stat = resolvePartStat(part)
     const coeff = Number(part.mCoefficient ?? 1)
     if (!Number.isFinite(coeff)) return []
     const statValue = defaultBinStatValue(stat)
     return Array.from({ length: maxRank }, () => statValue * coeff)
   }
   if (partType === 'StatByNamedDataValueCalculationPart') {
-    const stat = resolveBinStat(part.mStat, 'AP')
+    const stat = resolvePartStat(part)
     const dvValues = firstValuesFromDataValues(dataValues, String(part.mDataValue ?? ''))
     const coeffSeries =
       dvValues && dvValues.length > 0
@@ -916,7 +1008,87 @@ function evaluateCalculationPartValues(
     const subpart = asObject(part.mSubpart)
     return evaluateCalculationPartValues(subpart, dataValues, options)
   }
+  if (partType === '{9e9e2e5c}') {
+    // DataValue d'un autre sort : son rang est inconnu ici, on prend le minimum garanti (rang 1).
+    const otherSpell = asObject(asObject(options.championBin?.[String(part.SourceObject ?? '')]).mSpell)
+    const values = firstValuesFromDataValues(extractBinDataValues(otherSpell, maxRank), String(part.DataValue ?? ''))
+    return values ? values.slice(0, 1) : []
+  }
   return []
+}
+
+/** Efface le bruit des flottants sans perdre les très petits coefficients. */
+function roundSeries(values: number[]): number[] {
+  return values.map((value) => Number(value.toPrecision(8)))
+}
+
+/** Produit de deux séries ; une série constante ne change pas la longueur de l'autre. */
+function multiplySeries(values: number[], multiplier: number[]): number[] {
+  const isConstant = multiplier.every((value) => value === multiplier[0])
+  return roundSeries(multiplyValueSeries([values, isConstant ? multiplier.slice(0, 1) : multiplier]))
+}
+
+function scaleRatios(ratios: BinRatio[], multiplier: number[]): BinRatio[] {
+  return ratios.map((ratio) => ({ ...ratio, coefficient: multiplySeries(ratio.coefficient, multiplier) }))
+}
+
+type BinTerms = { baseValues: number[]; ratios: BinRatio[] }
+
+const isUsableRatio = ({ stat, per, coefficient }: BinRatio): boolean =>
+  [stat, per].every((name) => !name || !hasNoRatio(name)) &&
+  coefficient.some((value) => value !== 0)
+
+/** Ratio d'une stat ; une réduction de délai se soustrait. */
+function statRatio(stat: string, coefficient: number[]): BinRatio {
+  const signed = stat === 'cooldownReduction' ? coefficient.map((value) => -value) : coefficient
+  return { stat, coefficient: signed, type: ratioTypeForStat(stat) }
+}
+
+/** Coefficient × stat ; les dégâts critiques valent leur défaut. */
+function statTerms(stat: string, coefficient: number[]): BinTerms {
+  if (CRIT_DAMAGE_STATS.has(stat)) {
+    return { baseValues: coefficient.map((value) => value * defaultBinStatValue(stat)), ratios: [] }
+  }
+  return { baseValues: [], ratios: [statRatio(stat, coefficient)] }
+}
+
+function addTerms(terms: BinTerms[]): BinTerms {
+  return {
+    baseValues: roundSeries(addValueSeries(terms.map((term) => term.baseValues))),
+    ratios: terms.flatMap((term) => term.ratios),
+  }
+}
+
+function multiplyRatios(left: BinRatio, right: BinRatio): BinRatio {
+  const stats = [left.stat, left.per, right.stat, right.per].filter((stat): stat is string => Boolean(stat))
+  const product = reduceStatProduct(stats)
+  return { ...product, coefficient: multiplySeries(left.coefficient, right.coefficient), type: ratioTypeForStat(product.stat) }
+}
+
+/** (base + ratios) × (base + ratios), développé. */
+function multiplyTerms(left: BinTerms, right: BinTerms): BinTerms {
+  const scaled = (ratios: BinRatio[], base: number[]) => (base.length > 0 ? scaleRatios(ratios, base) : [])
+  const hasBase = left.baseValues.length > 0 && right.baseValues.length > 0
+  return {
+    baseValues: hasBase ? roundSeries(multiplyValueSeries([left.baseValues, right.baseValues])) : [],
+    ratios: [
+      ...scaled(left.ratios, right.baseValues),
+      ...scaled(right.ratios, left.baseValues),
+      ...left.ratios.flatMap((a) => right.ratios.map((b) => multiplyRatios(a, b))),
+    ],
+  }
+}
+
+/** Constante bornée ; ses stats ne comptent que si elle est déjà dans les bornes. */
+function clampTerms(part: Record<string, unknown>, terms: BinTerms): BinTerms {
+  const base = terms.baseValues.length > 0 ? terms.baseValues : [0]
+  const baseValues = base.map((value) => clampValue(part, value))
+  return { baseValues, ratios: base.every((value, index) => value === baseValues[index]) ? terms.ratios : [] }
+}
+
+/** Options pour des valeurs qui servent de facteur : 0.06, jamais « 6 % », et sans arrondi d'affichage. */
+function asFraction(options: BinCalculationBuildOptions): BinCalculationBuildOptions {
+  return { ...options, displayAsPercent: false, precision: 6 }
 }
 
 function applyOperation(left: number, operator: string, right: number): number {
@@ -974,11 +1146,68 @@ function extractBinDataValues(
     .filter((v) => v.name.length > 0 && v.values.length > 0)
 }
 
+/** Partie de formule développée en base + ratios ; null s'il lui manque une donnée. */
+function developTerms(
+  rawPart: Record<string, unknown>,
+  dataValues: Array<{ name: string; values: number[] }>,
+  options: BinCalculationBuildOptions
+): BinTerms | null {
+  const part = resolveNamedLevelPart(rawPart, dataValues)
+  const partType = String(part.__type ?? '')
+  const developAll = (subparts: Record<string, unknown>[]) => {
+    const terms = subparts.map((subpart) => developTerms(subpart, dataValues, options))
+    return terms.every((term) => term !== null) ? terms : null
+  }
+  switch (partType) {
+    case 'StatByCoefficientCalculationPart':
+      return statTerms(resolvePartStat(part), [Number(part.mCoefficient ?? 1)])
+    case 'StatByNamedDataValueCalculationPart': {
+      const coefficient = firstValuesFromDataValues(dataValues, String(part.mDataValue ?? ''))
+      return coefficient && statTerms(resolvePartStat(part), coefficient)
+    }
+    case 'StatBySubPartCalculationPart': {
+      const inner = developTerms(asObject(part.mSubpart), dataValues, options)
+      return inner && multiplyTerms(statTerms(resolvePartStat(part), [1]), inner)
+    }
+    case 'ProductOfSubPartsCalculationPart':
+      return developAll(subpartsOf(part))?.reduce(multiplyTerms) ?? null
+    case 'SumOfSubPartsCalculationPart':
+    case 'ClampSubPartsCalculationPart': {
+      const terms = developAll(subpartsOf(part))
+      const sum = terms && addTerms(terms)
+      return sum && partType === 'ClampSubPartsCalculationPart' ? clampTerms(part, sum) : sum
+    }
+    case 'BuffCounterByCoefficientCalculationPart':
+      if (!part.mDataValue) return { baseValues: [], ratios: [] }
+  }
+  const { baseValues, ratios } = buildBinCalculationExpression([part], dataValues, asFraction(options))
+  return baseValues.length > 0 || ratios.length > 0 ? { baseValues, ratios } : null
+}
+
+/** Termes affichables ; null s'il ne reste rien parce qu'une stat est inconnue. */
+function developUsableTerms(
+  part: Record<string, unknown>,
+  dataValues: Array<{ name: string; values: number[] }>,
+  options: BinCalculationBuildOptions
+): BinTerms | null {
+  const terms = developTerms(part, dataValues, options)
+  if (!terms) return null
+  const ratios = terms.ratios.filter(isUsableRatio)
+  return ratios.length > 0 || terms.ratios.length === 0 || terms.baseValues.length > 0
+    ? { baseValues: terms.baseValues, ratios }
+    : null
+}
+
+/** Stat inconnue, ou qui ne vaut rien seule : pas de ratio affichable. */
+function hasNoRatio(stat: string): boolean {
+  return stat === UNKNOWN_BIN_STAT || stat === 'bonusCritDamage' || stat in HEALTH_FRACTION_MAP
+}
+
 function extractRatioFromCalculationPart(
   part: Record<string, unknown>,
   dataValues: Array<{ name: string; values: number[] }>,
   options?: BinCalculationBuildOptions
-): { stat: string; coefficient: number[]; type: 'physical' | 'magic' | 'true' } | null {
+): BinRatio | null {
   const partType = String(part.__type ?? '')
   if (partType === 'AbilityResourceByCoefficientCalculationPart') {
     const coeffRaw = Number(part.mCoefficient ?? 0)
@@ -988,17 +1217,17 @@ function extractRatioFromCalculationPart(
   }
   if (partType === 'StatBySubPartCalculationPart') {
     const subpart = asObject(part.mSubpart)
-    const values = evaluateCalculationPartValues(subpart, dataValues, options ?? {})
+    const values = evaluateCalculationPartValues(subpart, dataValues, asFraction(options ?? {}))
     if (values.length === 0) return null
-    const stat = applyBinStatFormula(resolveBinStat(part.mStat, 'totalAD'), part)
-    return { stat, coefficient: values, type: ratioTypeForStat(stat) }
+    const stat = resolvePartStat(part)
+    return hasNoRatio(stat) ? null : statRatio(stat, values)
   }
   if (partType === 'StatByCoefficientCalculationPart') {
     const coeffRaw = Number(part.mCoefficient ?? 0)
     if (!Number.isFinite(coeffRaw) || coeffRaw === 0) return null
     const coeff = Number(formatResolvedNumber(coeffRaw))
-    const stat = applyBinStatFormula(resolveBinStat(part.mStat, 'AP'), part)
-    return { stat, coefficient: [coeff], type: ratioTypeForStat(stat) }
+    const stat = resolvePartStat(part)
+    return hasNoRatio(stat) ? null : statRatio(stat, [coeff])
   }
   if (partType === 'StatByNamedDataValueCalculationPart') {
     const values = firstValuesFromDataValues(dataValues, String(part.mDataValue ?? ''))
@@ -1014,20 +1243,17 @@ function extractRatioFromCalculationPart(
     ) {
       return null
     }
-    let stat = applyBinStatFormula(resolveBinStat(part.mStat, 'AP'), part)
-    if (dataValueName.includes('armor')) stat = 'bonusArmor'
-    else if (dataValueName.includes('mr') || dataValueName.includes('magicresist')) stat = 'bonusMagicResist'
-    else if (dataValueName.includes('health') || dataValueName.includes('hp')) stat = 'bonusHP'
-    else if (dataValueName.includes('ad') || dataValueName.includes('attackdamage')) {
-      // total vs bonus : priorité au nom explicite, sinon à mStatFormula (2 = bonus).
-      if (dataValueName.includes('bonusad')) stat = 'bonusAD'
-      else if (dataValueName.includes('totalad')) stat = 'totalAD'
-      else if (stat !== 'totalAD' && stat !== 'bonusAD') stat = 'bonusAD'
-    } else if (dataValueName.includes('ap') || dataValueName.includes('spelldamage')) stat = 'AP'
-    const type: 'physical' | 'magic' | 'true' = dataValueName.includes('ad') ? 'physical' : 'magic'
-    return { stat, coefficient: values, type }
+    const stat = resolvePartStat(part)
+    return hasNoRatio(stat) ? null : statRatio(stat, values)
   }
   return null
+}
+
+/** Une somme dans une formule vaut ses termes : les traiter un par un garde ses stats hors de la base. */
+function flattenSum(rawPart: unknown): unknown[] {
+  const part = asObject(rawPart)
+  if (part.__type !== 'SumOfSubPartsCalculationPart') return [rawPart]
+  return subpartsOf(part).flatMap(flattenSum)
 }
 
 function buildBinCalculationExpression(
@@ -1037,21 +1263,22 @@ function buildBinCalculationExpression(
 ): {
   expression: string
   baseValues: number[]
-  ratios: Array<{ stat: string; coefficient: number[]; type: 'physical' | 'magic' | 'true' }>
+  ratios: BinRatio[]
 } {
   let baseValues: number[] = []
   const baseParts: string[] = []
   const numericBaseSeries: number[][] = []
-  const ratios: Array<{ stat: string; coefficient: number[]; type: 'physical' | 'magic' | 'true' }> = []
+  const ratios: BinRatio[] = []
 
-  for (const rawPart of parts) {
-    const part = asObject(rawPart)
+  for (const rawPart of parts.flatMap(flattenSum)) {
+    const part = resolveNamedLevelPart(asObject(rawPart), dataValues)
     const partType = String(part.__type ?? '')
     if (part.mSpellCalculationKey) {
       const values = resolveReferencedCalculationValues(String(part.mSpellCalculationKey), dataValues, options ?? {})
       if (values.length > 0) {
         baseValues = values
         baseParts.push(formatCalculationValuesAsText(values, options ?? {}) || formatValueSeries(values, ' / '))
+        if (!options?.displayAsPercent) numericBaseSeries.push(values)
       }
       continue
     }
@@ -1076,12 +1303,15 @@ function buildBinCalculationExpression(
           const scaled =
             coeff !== 0 && Number.isFinite(coeff) ? values.map((v) => v * coeff) : values
           baseValues = scaled
-          baseParts.push(formatValueSeries(scaled, ' / '))
+          baseParts.push(formatCalculationValuesAsText(scaled, options ?? {}))
           numericBaseSeries.push(scaled)
         }
       } else if (Number.isFinite(coeff) && coeff !== 0) {
-        const pct = formatResolvedNumber(coeff * 100)
-        baseParts.push(`(+ ${pct}% per mark)`)
+        // Valeur plate (Nasus Q, Thresh E, Senna R) sauf si le bin demande un pourcentage (Kindred).
+        const perMark = options?.displayAsPercent
+          ? `${formatResolvedNumber(coeff * 100)}%`
+          : formatResolvedNumber(coeff)
+        baseParts.push(`(+ ${perMark} per mark)`)
       }
       continue
     }
@@ -1092,7 +1322,7 @@ function buildBinCalculationExpression(
         const scaled =
           Number.isFinite(coeff) && coeff !== 1 ? values.map((v) => v * coeff) : values
         baseValues = scaled
-        baseParts.push(formatValueSeries(scaled, ' / '))
+        baseParts.push(formatCalculationValuesAsText(scaled, options ?? {}))
         numericBaseSeries.push(scaled)
       }
       continue
@@ -1165,7 +1395,7 @@ function buildBinCalculationExpression(
           // Coefficient fractionnaire d'une stat (ex. Taric W : 0.06 × armure,
           // Briar W : 0.6…1 × AD) : Riot l'affiche en pourcentage.
           const scaled = values.map((v) => Number((v * 100).toFixed(2)))
-          const stat = resolveBinStat(part.mStat, 'AP')
+          const stat = resolvePartStat(part)
           const suffix =
             isAdStatKey(stat) || isApStatKey(stat) ? ` ${ratioStatDisplayLabel(stat)}` : ''
           baseValues = scaled
@@ -1179,13 +1409,24 @@ function buildBinCalculationExpression(
         continue
       }
     }
+    if (/^(?:StatBySubPart|ProductOfSubParts|ClampSubParts)CalculationPart$/.test(partType)) {
+      const developed = developUsableTerms(part, dataValues, options ?? {})
+      if (developed) {
+        if (developed.baseValues.length > 0) {
+          baseValues = developed.baseValues
+          baseParts.push(formatCalculationValuesAsText(baseValues, options ?? {}))
+          numericBaseSeries.push(baseValues)
+        }
+        ratios.push(...developed.ratios)
+        continue
+      }
+    }
     const ratio = extractRatioFromCalculationPart(part, dataValues, options)
     if (ratio) {
       ratios.push(ratio)
       continue
     }
     if (
-      partType === 'SumOfSubPartsCalculationPart' ||
       partType === 'ProductOfSubPartsCalculationPart' ||
       partType === 'ClampSubPartsCalculationPart'
     ) {
@@ -1195,13 +1436,11 @@ function buildBinCalculationExpression(
         baseParts.push(formatCalculationValuesAsText(values, options ?? {}) || formatValueSeries(values, ' / '))
         numericBaseSeries.push(values)
       }
-      const subparts = Array.isArray(part.mSubparts)
-        ? part.mSubparts
-        : [part.mPart1, part.mPart2].filter(Boolean)
-      const nested = buildBinCalculationExpression(subparts, dataValues, options)
+      const nested = buildBinCalculationExpression(subpartsOf(part), dataValues, options)
       if (baseValues.length === 0 && nested.baseValues.length > 0) baseValues = nested.baseValues
       if (!baseParts.length && nested.expression) baseParts.push(nested.expression)
-      ratios.push(...nested.ratios)
+      // Les facteurs d'un produit ne s'additionnent pas : aucun ratio plutôt qu'un faux.
+      if (partType === 'ClampSubPartsCalculationPart') ratios.push(...nested.ratios)
     }
   }
 
@@ -1211,19 +1450,8 @@ function buildBinCalculationExpression(
     .join(' ')
   let baseText = baseParts.filter(Boolean).join(' + ')
   if (numericBaseSeries.length > 1) {
-    const limit = Math.max(...numericBaseSeries.map((series) => series.length))
-    const summed: number[] = []
-    for (let i = 0; i < limit; i += 1) {
-      let sum = 0
-      for (const series of numericBaseSeries) {
-        sum += series[Math.min(i, series.length - 1)] ?? 0
-      }
-      summed.push(sum)
-    }
-    if (summed.length > 0) {
-      baseValues = summed
-      baseText = formatCalculationValuesAsText(summed, options ?? {}) || formatValueSeries(summed, ' / ')
-    }
+    baseValues = addValueSeries(numericBaseSeries)
+    baseText = formatCalculationValuesAsText(baseValues, options ?? {})
   }
   let expression = [baseText, ratioText].filter(Boolean).join(' ')
   if (baseText === '0' && ratioText) expression = ratioText
@@ -1269,179 +1497,139 @@ function findRawBinCalculation(
   return {}
 }
 
+/** Texte d'un calcul : base puis ratios. */
+function calculationText(
+  baseValues: number[],
+  ratios: BinRatio[],
+  options: BinCalculationBuildOptions
+): Pick<BuiltBinCalculation, 'expression' | 'expressionHtml'> {
+  const base = formatCalculationValuesAsText(baseValues, options)
+  const render = (html: boolean) =>
+    [ratios.length > 0 && base === '0' ? '' : base, ...ratios.map((ratio) => formatRatioSuffix(ratio, { html }))]
+      .filter(Boolean)
+      .join(' ')
+  return { expression: render(false), expressionHtml: render(true) }
+}
+
+/**
+ * Applique un `mMultiplier` à la base et aux ratios d'un calcul déjà construit.
+ * `buildFraction` donne le même calcul sans mise en pourcentage : la base y sert de coefficient.
+ */
+function multiplyCalculation(
+  built: BuiltBinCalculation,
+  buildFraction: () => BuiltBinCalculation | null,
+  multiplierPart: Record<string, unknown>,
+  dataValues: Array<{ name: string; values: number[] }>,
+  options: BinCalculationBuildOptions
+): BuiltBinCalculation {
+  const displayAsPercent = Boolean(options.displayAsPercent)
+  const basePrecision = displayAsPercent ? Math.max((options.precision ?? 2) + 2, 6) : (options.precision ?? 2)
+  const developed = developUsableTerms(multiplierPart, dataValues, options)
+  const statMultiplier = developed && developed.ratios.length > 0 ? developed : null
+  const fraction = statMultiplier && buildFraction()
+  if (statMultiplier && fraction) {
+    // Les dégâts critiques sont déjà comptés dans la base (stat par défaut).
+    const scalable = { ...fraction, ratios: fraction.ratios.filter((ratio) => ratio.stat !== 'critDamage') }
+    const product = multiplyTerms(scalable, statMultiplier)
+    const baseValues = scaleCalculationValues(product.baseValues, [1], basePrecision)
+    const ratios = product.ratios.filter(isUsableRatio)
+    const shownBase = baseValues.some((value) => value !== 0) ? baseValues : []
+    const asPercent = displayAsPercent && shownBase.length > 0
+    const text = calculationText(shownBase, ratios, { ...options, displayAsPercent: asPercent })
+    return { ...text, baseValues: shownBase, ratios, displayAsPercent: asPercent }
+  }
+
+  const evaluated = evaluateCalculationPartValues(multiplierPart, dataValues, options)
+  const multiplier = evaluated.length > 0 ? evaluated : [1]
+  const baseValues = scaleCalculationValues(built.baseValues, multiplier, basePrecision)
+  // Les dégâts critiques sont déjà comptés dans la base (stat par défaut).
+  const scalable = built.ratios.filter((ratio) => ratio.stat !== 'critDamage')
+  const ratios = scaleRatios(scalable, multiplier)
+  const text = calculationText(baseValues, ratios, options)
+  return {
+    expression: text.expression || built.expression,
+    expressionHtml: text.expressionHtml || built.expressionHtml,
+    baseValues,
+    ratios,
+    displayAsPercent,
+  }
+}
+
 function extractBinCalculations(
   binSpell: Record<string, unknown>,
   dataValues: Array<{ name: string; values: number[] }>,
-  context?: { maxRank?: number; slotIndex?: number; isPassive?: boolean; ddSpell?: ChampionSpell }
-): Array<{
-  key: string
-  expression: string
-  expressionHtml: string
-  baseValues: number[]
-  ratios: Array<{ stat: string; coefficient: number[]; type: 'physical' | 'magic' | 'true' }>
-  displayAsPercent: boolean
-}> {
-  const out: Array<{
-    key: string
-    expression: string
-    expressionHtml: string
-    baseValues: number[]
-    ratios: Array<{ stat: string; coefficient: number[]; type: 'physical' | 'magic' | 'true' }>
-    displayAsPercent: boolean
-  }> = []
+  context: BinCalculationBuildOptions = {}
+): Array<BuiltBinCalculation & { key: string }> {
   const calculations = asObject(binSpell.mSpellCalculations)
-  const spellBin = asObject(binSpell.mSpell ?? binSpell)
-  const builtByKey = new Map<
-    string,
-    {
-      expression: string
-      expressionHtml: string
-      baseValues: number[]
-      ratios: Array<{ stat: string; coefficient: number[]; type: 'physical' | 'magic' | 'true' }>
-    }
-  >()
+  const { maxRank, slotIndex, isPassive, ddSpell, championBin } = context
+  const spellOptions = { maxRank, slotIndex, isPassive, ddSpell, championBin, binSpell: asObject(binSpell.mSpell ?? binSpell) }
+  /** `null` = en cours (coupe les références circulaires) ou impossible à construire. */
+  const builtByKey = new Map<string, BuiltBinCalculation | null>()
 
-  for (const [key, rawCalculation] of Object.entries(calculations)) {
-    const calculation = asObject(rawCalculation)
-    const calculationType = String(calculation.__type ?? '')
-    if (calculationType === 'GameCalculationModified') continue
-    if (calculationType === 'GameCalculationConditional') {
-      const namedRef = String(
-        calculation.mConditionalGameCalculation ?? calculation.mDefaultGameCalculation ?? ''
-      )
-      if (namedRef) {
-        const ref = findCalculationByKey(calculations, namedRef)
-        if (ref) {
-          const refParts = Array.isArray(ref.mFormulaParts) ? ref.mFormulaParts : []
-          const buildOptions: BinCalculationBuildOptions = {
-            maxRank: context?.maxRank,
-            slotIndex: context?.slotIndex,
-            isPassive: context?.isPassive,
-            displayAsPercent: calculationUsesPercentDisplay(key, calculation) ||
-              calculationUsesPercentDisplay(key, ref),
-            precision: Number(calculation.mPrecision ?? ref.mPrecision ?? 2),
-            binSpell: spellBin,
-            ddSpell: context?.ddSpell,
-          }
-          const built = buildBinCalculationExpression(refParts, dataValues, buildOptions)
-          const builtHtml = buildBinCalculationExpression(refParts, dataValues, {
-            ...buildOptions,
-            htmlRatios: true,
-          })
-          builtByKey.set(key.toLowerCase(), {
-            expression: built.expression || formatValueSeries(built.baseValues, ' / '),
-            expressionHtml: builtHtml.expression || formatValueSeries(built.baseValues, ' / '),
-            baseValues: built.baseValues,
-            ratios: built.ratios,
-          })
-        }
-      }
-      continue
-    }
+  const buildFormula = (
+    calculation: Record<string, unknown>,
+    displayAsPercent: boolean,
+    precision: number
+  ): BuiltBinCalculation => {
+    const options: BinCalculationBuildOptions = { ...spellOptions, displayAsPercent, precision }
     const parts = Array.isArray(calculation.mFormulaParts) ? calculation.mFormulaParts : []
-    const buildOptions: BinCalculationBuildOptions = {
-      maxRank: context?.maxRank,
-      slotIndex: context?.slotIndex,
-      isPassive: context?.isPassive,
-      displayAsPercent: calculationUsesPercentDisplay(key, calculation),
-      precision: Number(calculation.mPrecision ?? 2),
-      binSpell: spellBin,
-      ddSpell: context?.ddSpell,
+    const plain = buildBinCalculationExpression(parts, dataValues, options)
+    const html = buildBinCalculationExpression(parts, dataValues, { ...options, htmlRatios: true })
+    const fallback = formatValueSeries(plain.baseValues, ' / ')
+    const built: BuiltBinCalculation = {
+      expression: plain.expression || fallback,
+      expressionHtml: html.expression || fallback,
+      baseValues: plain.baseValues,
+      ratios: plain.ratios,
+      displayAsPercent,
     }
-    const built = buildBinCalculationExpression(parts, dataValues, buildOptions)
-    const builtHtml = buildBinCalculationExpression(parts, dataValues, {
-      ...buildOptions,
-      htmlRatios: true,
-    })
-    const expression =
-      built.expression ||
-      (built.baseValues.length > 0 ? formatValueSeries(built.baseValues, ' / ') : '')
-    const expressionHtml =
-      builtHtml.expression ||
-      (built.baseValues.length > 0 ? formatValueSeries(built.baseValues, ' / ') : '')
-    builtByKey.set(key.toLowerCase(), {
-      expression,
-      expressionHtml,
-      baseValues: built.baseValues,
-      ratios: built.ratios,
-    })
+    const multiplier = asObject(calculation.mMultiplier)
+    if (Object.keys(multiplier).length === 0) return built
+    const buildFraction = () => buildFormula({ ...calculation, mMultiplier: undefined }, false, 6)
+    return multiplyCalculation(built, buildFraction, multiplier, dataValues, options)
   }
 
-  for (const [key, rawCalculation] of Object.entries(calculations)) {
-    const calculation = asObject(rawCalculation)
-    const calculationType = String(calculation.__type ?? '')
-    if (calculationType === 'GameCalculation') {
-      const multiplierPart = asObject(calculation.mMultiplier)
-      if (Object.keys(multiplierPart).length === 0) continue
-      const buildOptions: BinCalculationBuildOptions = {
-        maxRank: context?.maxRank,
-        slotIndex: context?.slotIndex,
-        isPassive: context?.isPassive,
-        displayAsPercent: calculationUsesPercentDisplay(key, calculation),
-        precision: Number(calculation.mPrecision ?? 2),
-        binSpell: spellBin,
-        ddSpell: context?.ddSpell,
-      }
-      const existing = builtByKey.get(key.toLowerCase())
-      if (!existing) continue
-      const multiplier = evaluateCalculationPartValues(multiplierPart, dataValues, buildOptions)
-      const multSeries = multiplier.length > 0 ? multiplier : [1]
-      const scalePrecision = buildOptions.displayAsPercent
-        ? Math.max((buildOptions.precision ?? 2) + 2, 6)
-        : (buildOptions.precision ?? 2)
-      const scaledValues = scaleCalculationValues(
-        existing.baseValues.length > 0 ? existing.baseValues : [10],
-        multSeries,
-        scalePrecision
+  const build = (key: string, fraction = false): BuiltBinCalculation | null => {
+    const id = `${key.toLowerCase()}|${fraction}`
+    const known = builtByKey.get(id)
+    if (known !== undefined) return known
+    builtByKey.set(id, null)
+    const built = buildUncached(key, fraction)
+    builtByKey.set(id, built)
+    return built
+  }
+
+  const buildUncached = (key: string, fraction: boolean): BuiltBinCalculation | null => {
+    const calculation = findRawBinCalculation(calculations, key)
+    const displayAsPercent = !fraction && calculationDisplaysAsPercent(key, calculation, calculations)
+    const precision = fraction ? 6 : Number(calculation.mPrecision ?? 2)
+    if (calculation.__type === 'GameCalculationModified') {
+      const refKey = String(calculation.mModifiedGameCalculation ?? '')
+      const ref = build(refKey, fraction)
+      const options = { ...spellOptions, displayAsPercent, precision }
+      const multiplier = asObject(calculation.mMultiplier)
+      return ref && multiplyCalculation(ref, () => build(refKey, true), multiplier, dataValues, options)
+    }
+    if (calculation.__type === 'GameCalculationConditional') {
+      const refKey = conditionalReferenceKey(calculation)
+      const ref = findRawBinCalculation(calculations, refKey)
+      if (!ref.mFormulaParts) return build(refKey, fraction)
+      return buildFormula(
+        ref,
+        displayAsPercent || (!fraction && calculationUsesPercentDisplay(key, ref)),
+        fraction ? 6 : Number(calculation.mPrecision ?? ref.mPrecision ?? 2)
       )
-      const expression = formatCalculationValuesAsText(scaledValues, buildOptions) || existing.expression
-      builtByKey.set(key.toLowerCase(), {
-        expression,
-        expressionHtml: expression,
-        baseValues: scaledValues.length > 0 ? scaledValues : existing.baseValues,
-        ratios: [],
-      })
-      continue
     }
-    if (calculationType !== 'GameCalculationModified') continue
-    const refKey = String(calculation.mModifiedGameCalculation ?? '').toLowerCase()
-    const ref = builtByKey.get(refKey)
-    if (!ref) continue
-    const buildOptions: BinCalculationBuildOptions = {
-      maxRank: context?.maxRank,
-      slotIndex: context?.slotIndex,
-      isPassive: context?.isPassive,
-      displayAsPercent: calculationDisplaysAsPercent(key, calculation, calculations),
-      precision: Number(calculation.mPrecision ?? 2),
-      binSpell: spellBin,
-      ddSpell: context?.ddSpell,
-    }
-    const multiplier = evaluateCalculationPartValues(
-      asObject(calculation.mMultiplier),
-      dataValues,
-      buildOptions
-    )
-    const multSeries = multiplier.length > 0 ? multiplier : [1]
-    const scaledValues = scaleCalculationValues(ref.baseValues, multSeries, buildOptions.precision ?? 2)
-    const expression = formatCalculationValuesAsText(scaledValues, buildOptions) || ref.expression
-    const expressionHtml = expression
-    builtByKey.set(key.toLowerCase(), {
-      expression,
-      expressionHtml,
-      baseValues: scaledValues.length > 0 ? scaledValues : ref.baseValues,
-      ratios: ref.ratios,
-    })
+    if (!calculation.__type && !calculation.mFormulaParts) return null
+    return buildFormula(calculation, displayAsPercent, precision)
   }
 
-  for (const [key, built] of builtByKey.entries()) {
-    const rawCalculation = findRawBinCalculation(calculations, key)
-    out.push({
-      key,
-      ...built,
-      displayAsPercent: calculationDisplaysAsPercent(key, rawCalculation, calculations),
-    })
-  }
-  return out
+  const isModified = (key: string) => asObject(calculations[key]).__type === 'GameCalculationModified'
+  const keys = Object.keys(calculations)
+  return [...keys.filter((key) => !isModified(key)), ...keys.filter(isModified)].flatMap((key) => {
+    const built = build(key)
+    return built ? [{ key: key.toLowerCase(), ...built }] : []
+  })
 }
 
 function normalizeLookupToken(value: string): string {
@@ -1501,9 +1689,9 @@ function extractSpellRatios(
   ddSpell: ChampionSpell,
   cdSpell: CDragonChampionSpell,
   binSpell?: Record<string, unknown> | null
-): Array<{ stat: string; coefficient: number[]; type: 'physical' | 'magic' | 'true' }> {
+): BinRatio[] {
   const maxRank = Number(ddSpell.maxrank ?? cdSpell.maxLevel ?? 0)
-  const ratios: Array<{ stat: string; coefficient: number[]; type: 'physical' | 'magic' | 'true' }> = []
+  const ratios: BinRatio[] = []
   const binDataValues = extractBinDataValues(binSpell ?? {}, maxRank)
   const binCalculations = extractBinCalculations(binSpell ?? {}, binDataValues, {
     maxRank,
@@ -1572,17 +1760,13 @@ function extractSpellEffects(
 }
 
 function formatRatioComponentLabel(
-  ratio: {
-    stat: string
-    coefficient: number[]
-  },
+  ratio: StatRatio,
   rankIndex = 0
 ): string {
-  const coeffs = ratio.coefficient.filter((c) => Number.isFinite(c) && c !== 0)
-  if (coeffs.length === 0) return ''
-  const coeff = coeffs[Math.min(rankIndex, coeffs.length - 1)] ?? coeffs[0]!
-  const pct = formatResolvedNumber(coeff * 100)
-  return `${pct}% ${ratioStatDisplayLabel(ratio.stat)}`
+  const coeffs = ratio.coefficient.filter(Number.isFinite)
+  const coeff = coeffs[Math.min(rankIndex, coeffs.length - 1)]
+  if (!coeff) return ''
+  return formatRatioAmount(ratio, [coeff])
 }
 
 function isAdStatKey(stat: string): boolean {
@@ -1600,7 +1784,7 @@ function applySplitDamageComponentAliases(
   calculations: Array<{
     key: string
     baseValues: number[]
-    ratios: Array<{ stat: string; coefficient: number[] }>
+    ratios: StatRatio[]
   }>,
   dataValues: Array<{ name: string; values: number[] }>,
   rankIndex = 0
@@ -1613,13 +1797,14 @@ function applySplitDamageComponentAliases(
       | {
           key: string
           baseValues: number[]
-          ratios: Array<{ stat: string; coefficient: number[] }>
+          ratios: StatRatio[]
         }
       | undefined,
     suffix: '' | 'extra'
   ) => {
     if (!calculation) return
     for (const ratio of calculation.ratios ?? []) {
+      if (ratio.per) continue
       const key = suffix === 'extra'
         ? isAdStatKey(ratio.stat)
           ? 'addamageextra'
@@ -3515,6 +3700,7 @@ function buildExportedSpell(args: {
   ddSpell: ChampionSpell
   cdSpell: CDragonChampionSpell
   binSpell: Record<string, unknown> | null | undefined
+  championBin: ChampionBinJson | null
   sharedVars: Map<string, string>
   stringTable: StringTableEntries
   championPartype?: string
@@ -3526,6 +3712,7 @@ function buildExportedSpell(args: {
     ddSpell,
     cdSpell,
     binSpell,
+    championBin,
     sharedVars,
     stringTable,
     championPartype = '',
@@ -3576,6 +3763,7 @@ function buildExportedSpell(args: {
     maxRank,
     slotIndex: slotIndex,
     ddSpell,
+    championBin,
   })
   const basicStacksValue = binDataValues.find(
     (entry) => String(entry.name).toLowerCase() === 'basicstacks'
@@ -3894,6 +4082,7 @@ function buildChampionSharedVariableMap(championBin: ChampionBinJson | null): Ma
     })
     const calculations = extractBinCalculations(spell, dataValues, {
       maxRank: DEFAULT_ABILITY_MAX_RANK,
+      championBin,
     })
     calculations.forEach((calc) => {
       const rendered =
@@ -4185,6 +4374,7 @@ export class TheorycraftDataBuilderService {
         ddSpell,
         cdSpell,
         binSpell,
+        championBin,
         sharedVars,
         stringTable,
         championPartype,
@@ -4270,6 +4460,7 @@ export class TheorycraftDataBuilderService {
           maxRank: passiveMaxRank,
           isPassive: true,
           ddSpell: passiveDdSpell,
+          championBin,
         }
       )
       const passiveSpellEffects = extractSpellEffects(

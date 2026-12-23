@@ -2,6 +2,7 @@
  * Spell damage read from the tooltip markup: damage tags give the parts that hit a champion,
  * their type and their health scaling (flat, % max / missing / current health).
  */
+import { ratioStatValue } from './theorycraftStatValue'
 import { emptySplit, type DamageSplit, type DamageType } from './theorycraftPracticeTool'
 
 export type HpScaling = 'flat' | 'maxHp' | 'missingHp' | 'currentHp'
@@ -16,6 +17,7 @@ export interface TooltipDamagePart {
 
 interface SpellRatio {
   stat?: unknown
+  per?: unknown
   coefficient?: number[] | number
   type?: unknown
 }
@@ -111,8 +113,9 @@ function resolveKeyValue(
   if (calc) {
     let value = atRank(calc.baseValues, rankIndex)
     for (const ratio of calc.ratios ?? []) {
-      const stat = String(ratio.stat ?? '')
-      value += atRank(ratio.coefficient, rankIndex) * statValue(statAlias[stat] ?? stat)
+      value +=
+        atRank(ratio.coefficient, rankIndex) *
+        ratioStatValue(ratio, stat => statValue(statAlias[stat] ?? stat))
     }
     return { value, percent: Boolean(calc.displayAsPercent) }
   }

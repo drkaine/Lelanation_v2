@@ -72,7 +72,6 @@ export interface RegionCompare {
 
 /** Région comparée seulement avec assez de matchs ; winrate seulement avec assez de parties. */
 export const MIN_REGION_MATCHES = 100;
-export const MIN_WINRATE_GAMES = 20;
 
 const num = (v: Count): number => (v === null ? 0 : Number(v));
 const round2 = (v: number): number => Math.round(v * 100) / 100;

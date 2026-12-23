@@ -90,9 +90,3 @@ export function normalizeLolRegion(raw: string | null | undefined): LolRegion {
   if (LOL_REGION_SET.has(upper)) return upper as LolRegion;
   return "EUW1";
 }
-
-/** Variantes SQL pour filtrer un rôle client (MID → MIDDLE, etc.). */
-export function lolRoleSqlValues(clientRole: string): LolRole[] {
-  const canonical = normalizeLolRole(clientRole);
-  return [canonical];
-}

@@ -12,9 +12,6 @@ import { getStatsLimits } from './StatsLimitsService.js'
 
 export type BotlaneVsTier = LolalyticsTier
 
-/** Minimum games per row (duo overall or duo-vs-duo matchup) for tier-list tables. */
-/** Défaut ; valeur effective : Gestion > Stats (botlaneMinGames). */
-export const MIN_BOTLANE_TIERLIST_GAMES = 10
 const botlaneMinGames = (): number => getStatsLimits().botlaneMinGames
 
 function buildBdMatchCond(version?: string | string[] | null, rankTier?: string | string[] | null): string {

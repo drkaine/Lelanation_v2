@@ -46,11 +46,6 @@ export interface DBWriteEvent {
   durationMs: number
 }
 
-export interface DBErrorEvent {
-  table: string
-  error: Error
-}
-
 export interface ObsErrorEvent {
   stage?: StageName
   error: Error
@@ -76,19 +71,13 @@ export type WindowSnapshot = {
   count429: number
   headerSyncs: number
   avgQueueDepth: number
-  headroomMin: number
+  headroomMin: number,
 }
 
 export type StageItemSample = {
   ts: number
   durationMs: number
   success: boolean
-}
-
-export type QueueDepthSample = {
-  ts: number
-  stage: StageName
-  depth: number
 }
 
 export type DBWriteSample = {

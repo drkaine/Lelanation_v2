@@ -83,7 +83,7 @@
                   ? t('statisticsPage.tierS+')
                   : entry.key === 'D'
                     ? t('statisticsPage.tierF')
-                    : t('statisticsPage.tier' + entry.key)
+                    : t(`statisticsPage.tier${entry.key}`)
               "
               @click="toggleTierListChartTier(entry.key)"
             >

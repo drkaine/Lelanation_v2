@@ -97,12 +97,6 @@ export const CHAMPION_VS_STATS_LANE_METRIC_COLUMNS = [
   "sum_death_on_objective_by_opponent",
 ] as const
 
-export type ChampionVsStatsLaneMetricColumn = (typeof CHAMPION_VS_STATS_LANE_METRIC_COLUMNS)[number]
-
-export const CHAMPION_VS_STATS_LANE_METRIC_COLUMN_SET = new Set<string>(
-  CHAMPION_VS_STATS_LANE_METRIC_COLUMNS,
-)
-
 /** Colonnes historiques + lane (ingestion upsert). */
 export const CHAMPION_VS_STATS_LEGACY_METRIC_COLUMNS = [
   "sum_gold_earned",

@@ -303,19 +303,6 @@ export function setDripRate(
   startDripForPipeline(pipeline, tokenIntervalMs);
 }
 
-export type RuntimeBudgetAllocation = BudgetAllocation;
-
-export async function applyBudgetAllocation(alloc: RuntimeBudgetAllocation): Promise<void> {
-  applyCurrentBudgetAllocation(alloc);
-  setDripRate("discovery", alloc.discovery, 1);
-  setDripRate("hydration", alloc.hydration, 2);
-  setDripRate("rank", alloc.rank, 1);
-}
-
-export function getCurrentBudgetAllocation(): BudgetAllocation {
-  return currentBudgetAllocationRef;
-}
-
 export { currentBudgetAllocationRef } from "./budget-allocation-ref.js";
 
 export async function loadLuaScript(): Promise<void> {

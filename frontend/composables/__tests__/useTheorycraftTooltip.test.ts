@@ -7,6 +7,7 @@ import {
   resolveTheorycraftSpellDetailRaws,
   shouldShowSupplementalTooltipSummary,
 } from '../useTheorycraftTooltip'
+import { statValue } from '../../utils/theorycraftStatValue'
 import type { TheorycraftBuildStats } from '~/types/theorycraft'
 
 const baseStats: TheorycraftBuildStats = {
@@ -24,6 +25,15 @@ const baseStats: TheorycraftBuildStats = {
 }
 
 describe('useTheorycraftTooltip', () => {
+  it('distingue armure et RM totales de leur bonus', () => {
+    const stats = { ...baseStats, bonusArmor: 45, bonusMagicResist: 20, lethality: 18 }
+    expect(statValue(stats, 'armor')).toBe(100)
+    expect(statValue(stats, 'bonusArmor')).toBe(45)
+    expect(statValue(stats, 'bonusmagicresist')).toBe(20)
+    expect(statValue(stats, 'lethality')).toBe(18)
+    expect(statValue(baseStats, 'bonusArmor')).toBe(0)
+  })
+
   it('resolves AD-scaled damage with live stats', () => {
     const spell = {
       tooltipRaw: 'Deals <physicalDamage>{{ totaldamage }} physical damage</physicalDamage>.',
@@ -188,6 +198,42 @@ describe('useTheorycraftTooltip', () => {
     expect(html).not.toContain('55% AP')
     expect(html).not.toContain('60% AD')
     expect(html).not.toMatch(/60% AD.*6\.48|6\.48.*60% AD/)
+  })
+
+  describe('ratio de deux stats, signe et gros coefficients', () => {
+    const render = (ratio: Record<string, unknown>, stats: Partial<typeof baseStats> | null) =>
+      resolveTheorycraftSpellDescription(
+        {
+          tooltipRaw: '{{ Bonus }}',
+          maxRank: 5,
+          calculations: [
+            { key: 'Bonus', baseValues: [10], ratios: [{ coefficient: [0.5], ...ratio } as never] },
+          ],
+        },
+        stats && { ...baseStats, ...stats },
+        1
+      ).html
+
+    it('multiplie les deux stats', () => {
+      const html = render({ stat: 'totalAD', per: 'critChance' }, { totalAD: 200, critChance: 0.5 })
+      expect(html).toContain('(+ 50)')
+    })
+
+    it('nomme les deux stats sans build', () => {
+      const html = render({ stat: 'totalAD', per: 'critChance' }, null)
+      expect(html).toContain('(+ 50% AD × Crit Chance)')
+    })
+
+    it('écrit un gros coefficient en multiplicateur', () => {
+      const html = render({ stat: 'critChance', coefficient: [23] }, null)
+      expect(html).toContain('(+ 23 × Crit Chance)')
+    })
+
+    it('affiche une réduction avec le signe moins', () => {
+      const ratio = { stat: 'cooldownReduction', coefficient: [-8] }
+      expect(render(ratio, { cooldownReduction: 0.25 })).toContain('(- 2)')
+      expect(render(ratio, null)).toContain('(- 8 × Cooldown Reduction)')
+    })
   })
 
   it('appends percent suffix for displayAsPercent calculations like Aatrox passive', () => {
@@ -490,5 +536,29 @@ describe('useTheorycraftTooltip', () => {
     expect(html).toContain('scale-hp')
     expect(html).not.toContain('scale-ap')
     expect(html).not.toContain('2% max Health')
+  })
+
+  it.each([
+    ['missingHP', 'missing Health'],
+    ['targetMissingHP', 'target missing Health'],
+    ['targetMaxHP', 'target max Health'],
+  ])('garde « %s » en pourcentage nommé, faute de valeur connue', (stat, label) => {
+    const spell = {
+      tooltipRaw: 'Inflige <magicDamage>{{ totaldamage }}</magicDamage> dégâts.',
+      maxRank: 1,
+      calculations: [
+        {
+          key: 'totaldamage',
+          baseValues: [30],
+          ratios: [{ stat, coefficient: 0.15, type: 'magic' }],
+        },
+      ],
+      dataValues: [],
+      spellEffects: [],
+    }
+
+    const { html } = resolveTheorycraftSpellDescription(spell, baseStats, 1)
+    expect(html).toContain(`15% ${label}`)
+    expect(html).toContain('scale-hp')
   })
 })

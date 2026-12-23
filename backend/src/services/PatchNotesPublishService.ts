@@ -235,31 +235,6 @@ export async function movePatchVersionToFrontend(
   return { moved, deleted, frontendDir: frontendVersionDir };
 }
 
-/** @deprecated Use movePatchVersionToFrontend */
-export async function copyPatchVersionToFrontend(
-  patchVersion: string,
-  cronName: string = 'patchNotesPublish'
-): Promise<{ copied: number; frontendDir: string }> {
-  const result = await movePatchVersionToFrontend(patchVersion, cronName);
-  return { copied: result.moved, frontendDir: result.frontendDir };
-}
-
-/**
- * Delete all backend patch files for a version (after successful move).
- */
-export async function deleteBackendPatchVersion(patchVersion: string): Promise<number> {
-  const backendVersionDir = getPatchVersionDir(getBackendPatchesDir(), patchVersion);
-  const backendFiles = await listPatchFilesInDir(backendVersionDir);
-  let deleted = 0;
-
-  for (const filename of backendFiles) {
-    await fs.unlink(join(backendVersionDir, filename));
-    deleted++;
-  }
-
-  return deleted;
-}
-
 /**
  * Rebuild index.json from all patch files present in frontend directory.
  */

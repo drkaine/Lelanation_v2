@@ -37,14 +37,6 @@ export async function hasRankSnapshotForMatchDate(
   return rows.length > 0;
 }
 
-/**
- * Vrai si un snapshot rank existe pour ce puuid avec `date = today`.
- * Utilisé par discovery : si déjà fetché aujourd'hui, skip le rank prefetch.
- */
-export async function hasTodayRankSnapshot(puuid: string, region: string): Promise<boolean> {
-  return hasRankSnapshotForMatchDate(puuid, region, todayIsoDate());
-}
-
 async function waitForBullMqRankJob(
   jobId: string,
   puuid: string,
@@ -166,8 +158,4 @@ export async function ensureRankSnapshot(
     return { status: "child_enqueued", dedupHit: false };
   }
   return { status: "awaited", dedupHit: false };
-}
-
-export function clearRankInflightForTests(): void {
-  inFlightRankFetches.clear();
 }

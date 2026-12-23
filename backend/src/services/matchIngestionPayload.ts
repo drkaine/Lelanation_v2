@@ -441,14 +441,3 @@ export async function buildIngestionPayloadFromMatchData(input: {
     teamStats,
   };
 }
-
-export async function isMatchAlreadyIngested(matchId: string): Promise<boolean> {
-  const { sql } = await import('../db/client.js');
-  const rows = await sql<{ riot_match_id: string }[]>`
-    SELECT riot_match_id
-    FROM match_aggregated
-    WHERE riot_match_id = ${matchId}
-    LIMIT 1
-  `;
-  return rows.length > 0;
-}

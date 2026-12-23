@@ -86,6 +86,7 @@ function calcValue(
       baseValues: calculation.baseValues,
       ratios: (calculation.ratios ?? []).map(ratio => ({
         stat: ratio.stat,
+        per: ratio.per,
         coefficient: ratio.coefficient,
         type: (ratio.type as 'physical' | 'magic' | 'true') ?? 'physical',
       })),

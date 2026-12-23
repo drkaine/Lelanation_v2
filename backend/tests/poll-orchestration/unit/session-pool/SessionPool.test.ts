@@ -42,6 +42,7 @@ describe('SessionPool', () => {
     const playerQueue = {
       size: players.length,
       dequeue: vi.fn((n: number) => players.splice(0, n)),
+      getStats: vi.fn(() => ({ refillCount: 0, highWaterMark: 0 })),
       isExhausted: vi.fn(() => opts.exhausted ?? players.length === 0),
       waitForPlayers: vi.fn(async () => {
         await sleep(50);

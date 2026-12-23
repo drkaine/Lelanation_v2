@@ -60,83 +60,19 @@ export async function runCommunityDragonSyncOnce(
 
   await cronStatus.markStart('communityDragonSync')
 
-  await log.step('Syncing ranked emblems')
-  const emblemResult = await communityDragonService.syncRankedEmblems()
-
-  await log.step('Syncing scoreboard objective icons')
-  const objectiveIconsResult = await communityDragonService.syncScoreboardObjectiveIcons()
-
-  await log.step('Syncing minimap ping icons')
-  const pingIconsResult = await communityDragonService.syncMinimapPingIcons()
-
-  await log.step('Syncing map planner assets')
-  const mapPlannerResult = await communityDragonService.syncMapPlannerAssets()
-
-  await log.step('Syncing Kayn HUD transform images')
-  const kaynHudResult = await communityDragonService.syncKaynHudImages()
-
-  if (
-    emblemResult.isErr() ||
-    objectiveIconsResult.isErr() ||
-    pingIconsResult.isErr() ||
-    mapPlannerResult.isErr() ||
-    kaynHudResult.isErr()
-  ) {
-    const firstError = emblemResult.isErr()
-      ? emblemResult.unwrapErr()
-      : objectiveIconsResult.isErr()
-        ? objectiveIconsResult.unwrapErr()
-        : pingIconsResult.isErr()
-          ? pingIconsResult.unwrapErr()
-          : mapPlannerResult.isErr()
-            ? mapPlannerResult.unwrapErr()
-            : kaynHudResult.unwrapErr()
-    await log.error('Community Dragon assets sync failed:', firstError)
-    await cronStatus.markFailure('communityDragonSync', firstError)
-    return { ok: false, error: firstError instanceof Error ? firstError.message : String(firstError) }
+  await log.step('Syncing assets')
+  const result = await communityDragonService.syncAll()
+  if (result.isErr()) {
+    const error = result.unwrapErr()
+    await log.error('Community Dragon assets sync failed:', error)
+    await cronStatus.markFailure('communityDragonSync', error)
+    return { ok: false, error: error.message }
   }
 
-  const emblemData = emblemResult.unwrap()
-  const objectiveIconsData = objectiveIconsResult.unwrap()
-  const pingIconsData = pingIconsResult.unwrap()
-  const mapPlannerData = mapPlannerResult.unwrap()
-  const kaynHudData = kaynHudResult.unwrap()
-  const synced =
-    emblemData.synced +
-    objectiveIconsData.synced +
-    pingIconsData.synced +
-    mapPlannerData.synced +
-    kaynHudData.synced
-  const failed =
-    emblemData.failed +
-    objectiveIconsData.failed +
-    pingIconsData.failed +
-    mapPlannerData.failed +
-    kaynHudData.failed
-
-  await log.info('Ranked emblems:', emblemData.synced, 'synced,', emblemData.failed, 'failed')
-  await log.info(
-    'Scoreboard objective icons:',
-    objectiveIconsData.synced,
-    'synced,',
-    objectiveIconsData.failed,
-    'failed'
-  )
-  await log.info(
-    'Minimap ping icons:',
-    pingIconsData.synced,
-    'synced,',
-    pingIconsData.failed,
-    'failed'
-  )
-  await log.info(
-    'Map planner assets:',
-    mapPlannerData.synced,
-    'synced,',
-    mapPlannerData.failed,
-    'failed'
-  )
-  await log.info('Kayn HUD images:', kaynHudData.synced, 'synced,', kaynHudData.failed, 'failed')
+  const { synced, failed, groups } = result.unwrap()
+  for (const [name, report] of Object.entries(groups)) {
+    await log.info(`${name}:`, report.synced, 'synced,', report.failed, 'failed')
+  }
 
   await cronStatus.markSuccess('communityDragonSync')
 
@@ -151,11 +87,11 @@ export async function runCommunityDragonSyncOnce(
   await notifyCommunityDragonSynced({
     synced,
     failed,
-    emblemsSynced: emblemData.synced,
-    objectiveIconsSynced: objectiveIconsData.synced,
-    pingIconsSynced: pingIconsData.synced,
-    mapPlannerSynced: mapPlannerData.synced,
-    kaynHudSynced: kaynHudData.synced,
+    emblemsSynced: groups.rankedEmblems.synced,
+    objectiveIconsSynced: groups.objectiveIcons.synced,
+    pingIconsSynced: groups.pingIcons.synced,
+    mapPlannerSynced: groups.mapPlanner.synced,
+    kaynHudSynced: groups.kaynHud.synced,
     durationSeconds: duration,
     triggeredBy,
   })

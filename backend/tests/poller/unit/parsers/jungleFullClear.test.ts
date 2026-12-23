@@ -44,6 +44,18 @@ describe('reconstructFirstClear', () => {
     expect(out[3]!.camp_key).toBe('scuttler_red')
   })
 
+  it('cale le rythme sur des camps apparus à 0:55', () => {
+    const out = reconstructFirstClear([c('red_buff_blue', 120_000), c('wolves_blue', 180_000)])!
+    expect(out[0]!.timestamp_ms).toBe(77_000)
+    // À 2:00, deux camps sont déjà faits ; à 3:00, le clear se termine.
+    expect(out[2]!.camp_key).toBe('red_buff_blue')
+    expect(out[5]!.camp_key).toBe('wolves_blue')
+  })
+
+  it('un camp vu après 3:55 ne fait plus partie du premier clear', () => {
+    expect(reconstructFirstClear([c('red_buff_blue', 240_000)])).toBeNull()
+  })
+
   it('sans camp de son côté → null', () => {
     expect(reconstructFirstClear([c('scuttler_blue', 200_000)])).toBeNull()
     expect(reconstructFirstClear([])).toBeNull()

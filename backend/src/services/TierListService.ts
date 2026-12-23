@@ -16,7 +16,7 @@ import {
   type MatchupPeerRow,
 } from './championMatchupScoreCompute.js'
 import { assignTiersFromNotes, type LolalyticsTier } from './tierListAssign.js'
-import { statsRedisCacheGet, statsRedisCacheSet } from './statsRedisCache.js'
+import { statsRedisCacheDelNamespace, statsRedisCacheGet, statsRedisCacheSet } from './statsRedisCache.js'
 import { sqlLiteral } from '../stats/sqlLiteral.js'
 import { rolePickrate, tierListMinGames } from './tierListSample.js'
 
@@ -612,7 +612,7 @@ export async function getTierList(options: GetTierListOptions): Promise<GetTierL
 }
 
 /** Vide le cache tier list (utilisé après un recompute d'agrégats / en test). */
-export function clearTierListCache(): void {
+export async function clearTierListCache(): Promise<void> {
   tierListCache.clear()
-  void import('./statsRedisCache.js').then(m => m.statsRedisCacheDelNamespace('tier-list'))
+  await statsRedisCacheDelNamespace('tier-list')
 }

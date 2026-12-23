@@ -1,5 +1,3 @@
-export type MatchlistDto = string[];
-
 export interface MatchDto {
   metadata: MatchMetadataDto;
   info: MatchInfoDto;
@@ -376,39 +374,4 @@ export interface MatchTimelineEventDto {
   realTimestamp?: number;
   winningTeam?: number;
   [key: string]: unknown;
-}
-
-/**
- * Riot `GET /lol/league/v4/entries/by-puuid/{encryptedPuuid}` — une entrée par file (solo = RANKED_SOLO_5x5).
- */
-export interface RankDto {
-  leagueId: string;
-  queueType: string;
-  tier: string;
-  rank: string;
-  summonerId: string;
-  summonerName: string;
-  leaguePoints: number;
-  wins: number;
-  losses: number;
-  veteran: boolean;
-  inactive: boolean;
-  freshBlood: boolean;
-  hotStreak: boolean;
-  miniSeries?: {
-    losses: number;
-    progress: string;
-    target: number;
-    wins: number;
-  };
-}
-
-/** Riot `GET /lol/summoner/v4/summoners/by-puuid/{encryptedPUUID}`. */
-export interface SummonerDto {
-  id: string;
-  accountId?: string;
-  puuid: string;
-  profileIconId?: number;
-  revisionDate?: number;
-  summonerLevel?: number;
 }

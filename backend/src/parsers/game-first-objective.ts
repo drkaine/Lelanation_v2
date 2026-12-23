@@ -12,16 +12,6 @@ export const GAME_FIRST_OBJECTIVE_BUCKET: Record<string, number> = {
   inhibitor: 7,
 };
 
-export const GAME_FIRST_OBJECTIVE_BUCKET_LABEL: Record<number, string> = {
-  1: "firstBlood",
-  2: "tower",
-  3: "dragon",
-  4: "baron",
-  5: "horde",
-  6: "riftHerald",
-  7: "inhibitor",
-};
-
 function participantTeamId(
   participants: MatchDto["info"]["participants"],
   participantId: number,

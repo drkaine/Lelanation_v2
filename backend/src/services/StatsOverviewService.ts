@@ -22,7 +22,6 @@ import { isBootsTier2Or3ItemId } from '../parsers/bootItemClassification.js'
 import { loadItemMeta } from '../worker/itemBuildSelection.js'
 import { statsRedisCacheGet, statsRedisCacheSet } from './statsRedisCache.js'
 import {
-  invalidateAggArchivePartitionCache,
   buildProgressionOldestOnlySql,
   buildProgressionSinceSql,
   comparePatchMajorMinor,
@@ -427,37 +426,10 @@ export interface OverviewSidesApiStats {
   }
 }
 
-/** @internal Ancien format (cache legacy) — conservé pour typage interne si besoin. */
-export interface OverviewSidesStats {
-  blue: { matches: number; wins: number; winrate: number }
-  red: { matches: number; wins: number; winrate: number }
-  totalMatches: number
-  champsByBlue: Array<{ championId: number; games: number; wins: number; winrate: number }>
-  champsByRed: Array<{ championId: number; games: number; wins: number; winrate: number }>
-  topObjectivesBlue: ObjectiveSideWithDistribution
-  topObjectivesRed: ObjectiveSideWithDistribution
-  objectiveCountsBySide: ObjectiveCountsBySide
-}
-
 export interface OverviewSidesProgressionFull {
   oldestVersion: string | null
   blue: OverviewProgressionFullStats['champions']
   red: OverviewProgressionFullStats['champions']
-}
-
-export interface ObjectiveSideWithDistribution {
-  baron: { count: number }
-  dragon: { count: number }
-  tower: { count: number }
-  riftHerald: { count: number }
-  inhibitor: { count: number }
-  horde: { count: number }
-  firstBlood: { count: number }
-}
-
-export interface ObjectiveCountsBySide {
-  blue: ObjectiveSideWithDistribution
-  red: ObjectiveSideWithDistribution
 }
 
 export interface ObjectiveOutcomeAggRow {
@@ -1704,23 +1676,6 @@ export async function getOverviewDetailStats(
     console.error('[getOverviewDetailStats]', err instanceof Error ? err.message : err)
     return null
   }
-}
-
-export function invalidateOverviewDetailCache(): void {
-  overviewDetailCache.clear()
-}
-
-export async function refreshStatsMaterializedViews(): Promise<{ ok: boolean; error?: string }> {
-  overviewStatsCache.clear()
-  overviewTeamsCache.clear()
-  overviewDetailCache.clear()
-  overviewDurationWinrateCache.clear()
-  overviewProgressionCache.clear()
-  overviewProgressionFullCache.clear()
-  overviewSidesCache.clear()
-  overviewSidesProgressionCache.clear()
-  invalidateAggArchivePartitionCache()
-  return { ok: true }
 }
 
 // ── getOverviewTeamsStats ────────────────────────────────────────────────────

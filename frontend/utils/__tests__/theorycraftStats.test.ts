@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Champion } from '@lelanation/shared-types'
+import type { CalculatedStats, Champion } from '@lelanation/shared-types'
 import {
   championWithStatsForBuild,
   formatHealthPoolValue,
@@ -8,9 +8,54 @@ import {
   resolveHeaderStatAtRank,
   resolveResourceStatLabel,
   theorycraftExportToChampionStats,
+  toTheorycraftBuildStats,
 } from '../theorycraftStats'
 
 describe('theorycraftStats', () => {
+  it('sépare la stat totale du bonus apporté par runes et objets', () => {
+    const champion = {
+      stats: {
+        hp: 600,
+        hpperlevel: 100,
+        attackdamage: 60,
+        attackdamageperlevel: 3,
+        armor: 30,
+        armorperlevel: 4,
+        spellblock: 32,
+        spellblockperlevel: 2,
+        attackspeed: 0.625,
+        movespeed: 340,
+      },
+    } as unknown as Champion
+    const calculated = {
+      health: 900,
+      attackDamage: 100,
+      armor: 75,
+      magicResist: 52,
+      attackSpeed: 0.78125,
+      movementSpeed: 385,
+      lethality: 18,
+    } as CalculatedStats
+
+    expect(toTheorycraftBuildStats(calculated, champion, 1)).toMatchObject({
+      bonusHP: 300,
+      bonusAD: 40,
+      armor: 75,
+      bonusArmor: 45,
+      magicResist: 52,
+      bonusMagicResist: 20,
+      attackSpeed: 0.78125,
+      bonusAttackSpeed: 0.25,
+      moveSpeed: 385,
+      bonusMoveSpeed: 45,
+      lethality: 18,
+    })
+    // Niveau 18 : la croissance du champion (30 + 4 × 17 = 98) n'est pas un bonus.
+    expect(
+      toTheorycraftBuildStats({ ...calculated, armor: 143 }, champion, 18).bonusArmor
+    ).toBeCloseTo(45, 5)
+  })
+
   it('applies build CDR to cooldown header stat at selected rank', () => {
     const stat = {
       key: 'cooldown',

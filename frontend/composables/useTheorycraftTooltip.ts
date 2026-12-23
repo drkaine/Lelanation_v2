@@ -6,16 +6,24 @@ import {
   stackDamageBonusForCalculation,
 } from '../utils/theorycraftStacks'
 import { formatTooltipMarkupHtml } from '../utils/formatTooltipMarkupHtml'
+import {
+  hasRatioStatValue,
+  normalizeStatKey,
+  ratioStatValue,
+  statValue,
+} from '../utils/theorycraftStatValue'
 import { calculateDamageFormula } from './useTheorycraftDamage'
+
+interface TooltipRatio {
+  stat: string
+  per?: string
+  coefficient: number[] | number
+}
 
 export interface TheorycraftSpellCalculation {
   key: string
   baseValues: number[]
-  ratios: Array<{
-    stat: string
-    coefficient: number[] | number
-    type?: string
-  }>
+  ratios: Array<TooltipRatio & { type?: string }>
   displayAsPercent?: boolean
 }
 
@@ -73,64 +81,37 @@ function parseNumberSeries(raw: string): number[] {
   return Number.isFinite(single) ? [single] : []
 }
 
-function statValue(stats: TheorycraftBuildStats, key: string): number {
-  const normalized = key.toLowerCase().replace(/[^a-z0-9]/g, '')
-  const aliases: Record<string, keyof TheorycraftBuildStats> = {
-    ap: 'AP',
-    abilitypower: 'AP',
-    totalad: 'totalAD',
-    attackdamage: 'totalAD',
-    bonusad: 'bonusAD',
-    bonusattackdamage: 'bonusAD',
-    totalhp: 'totalHP',
-    maxhp: 'totalHP',
-    maxhealth: 'totalHP',
-    totalhealth: 'totalHP',
-    health: 'totalHP',
-    bonushp: 'bonusHP',
-    bonushealth: 'bonusHP',
-    armor: 'armor',
-    bonusarmor: 'armor',
-    magicresist: 'magicResist',
-    bonusmagicresist: 'magicResist',
-    spellblock: 'magicResist',
-    maxmana: 'maxMana',
-    mana: 'maxMana',
-    critchance: 'critChance',
-    critdamage: 'critDamage',
-  }
-  const alias = aliases[normalized]
-  if (alias) {
-    const value = stats[alias]
-    return Number.isFinite(value) ? Number(value) : 0
-  }
-  const typedKey = key as keyof TheorycraftBuildStats
-  const value = stats[typedKey]
-  return Number.isFinite(value) ? Number(value) : 0
-}
-
 function isAdStat(stat: string): boolean {
-  const normalized = stat.toLowerCase().replace(/[^a-z0-9]/g, '')
+  const normalized = normalizeStatKey(stat)
   return normalized === 'totalad' || normalized === 'bonusad' || normalized === 'attackdamage'
 }
 
 function isApStat(stat: string): boolean {
-  const normalized = stat.toLowerCase().replace(/[^a-z0-9]/g, '')
+  const normalized = normalizeStatKey(stat)
   return normalized === 'ap' || normalized === 'abilitypower' || normalized === 'spelldamage'
 }
 
+/** Amount a ratio adds with this build, null when the build cannot tell. */
+function ratioAmount(
+  ratio: TooltipRatio,
+  coeff: number,
+  stats: TheorycraftBuildStats,
+  useLiveBuildStats: boolean
+): number | null {
+  const amount = ratioStatValue(ratio, stat => statValue(stats, stat)) * coeff
+  return amount !== 0 || (useLiveBuildStats && hasRatioStatValue(stats, ratio)) ? amount : null
+}
+
 function formatRatioComponentValue(
-  ratio: { stat: string; coefficient: number[] | number },
+  ratio: TooltipRatio,
   rankIndex: number,
   stats: TheorycraftBuildStats,
   useLiveBuildStats = false
 ): string {
   const coeff = ratioAtRank(ratio.coefficient, rankIndex)
   if (coeff === 0) return ''
-  const amount = statValue(stats, ratio.stat) * coeff
-  if (useLiveBuildStats || amount > 0) return formatResolvedNumber(amount)
-  const pct = formatResolvedNumber(coeff * 100)
-  return `${pct}% ${ratioStatDisplayLabel(ratio.stat)}`
+  const amount = ratioAmount(ratio, coeff, stats, useLiveBuildStats)
+  return amount === null ? formatRatioCoefficient(ratio, coeff) : formatResolvedNumber(amount)
 }
 
 function findPrimaryDamageCalculation(
@@ -178,6 +159,7 @@ function applySplitDamageComponentAliases(
   ) => {
     if (!calculation) return
     for (const ratio of calculation.ratios ?? []) {
+      if (ratio.per) continue
       const key =
         suffix === 'extra'
           ? isAdStat(ratio.stat)
@@ -257,11 +239,12 @@ function applyScalingTooltipAliases(
     }
 
     for (const ratio of calculation.ratios ?? []) {
+      if (ratio.per) continue
       const coeff = ratioAtRank(ratio.coefficient, rankIndex)
       const amount = statValue(stats, ratio.stat) * coeff
       if (amount <= 0) continue
       const formatted = formatResolvedNumber(amount)
-      const statKey = ratio.stat.toLowerCase().replace(/[^a-z0-9]/g, '')
+      const statKey = normalizeStatKey(ratio.stat)
 
       if (statKey === 'ap' || statKey === 'abilitypower') {
         setVar('charabilitypower', formatted)
@@ -289,12 +272,15 @@ function ratioAtRank(coefficient: number[] | number, rankIndex: number): number 
 }
 
 function ratioStatDisplayLabel(stat: string): string {
-  const normalized = stat.toLowerCase().replace(/[^a-z0-9]/g, '')
+  const normalized = normalizeStatKey(stat)
   const labels: Record<string, string> = {
     totalAD: 'AD',
     bonusAD: 'AD',
     AP: 'AP',
+    critChance: 'Crit Chance',
     critDamage: 'crit',
+    cooldownReduction: 'Cooldown Reduction',
+    bonusAttackRange: 'bonus Attack Range',
     bonusArmor: 'bonus Armor',
     armor: 'Armor',
     bonusMagicResist: 'bonus Magic Resist',
@@ -302,6 +288,17 @@ function ratioStatDisplayLabel(stat: string): string {
     totalHP: 'max Health',
     bonusHP: 'bonusHP',
     maxMana: 'max Mana',
+    attackSpeed: 'Attack Speed',
+    bonusAttackSpeed: 'bonus Attack Speed',
+    moveSpeed: 'Move Speed',
+    bonusMoveSpeed: 'bonus Move Speed',
+    lethality: 'Lethality',
+    lifeSteal: 'Life Steal',
+    currentHP: 'current Health',
+    missingHP: 'missing Health',
+    targetMaxHP: 'target max Health',
+    targetCurrentHP: 'target current Health',
+    targetMissingHP: 'target missing Health',
   }
   if (normalized === 'maxhp' || normalized === 'maxhealth' || normalized === 'totalhealth') {
     return 'max Health'
@@ -310,36 +307,31 @@ function ratioStatDisplayLabel(stat: string): string {
 }
 
 function ratioScaleClass(stat: string): string {
-  const normalized = stat.toLowerCase().replace(/[^a-z0-9]/g, '')
+  const normalized = normalizeStatKey(stat)
   if (normalized === 'totalad' || normalized === 'bonusad' || normalized === 'attackdamage') {
     return 'scale-ad'
   }
-  if (
-    normalized === 'totalhp' ||
-    normalized === 'maxhp' ||
-    normalized === 'maxhealth' ||
-    normalized === 'health' ||
-    normalized === 'totalhealth' ||
-    normalized === 'bonushp' ||
-    normalized === 'bonushealth'
-  ) {
+  if (normalized.endsWith('hp') || normalized.endsWith('health')) {
     return 'scale-hp'
   }
   return 'scale-ap'
 }
 
-function formatRatioPercentSuffix(
-  ratio: { stat: string; coefficient: number[] | number },
-  rankIndex: number
-): string {
-  const coeff = ratioAtRank(ratio.coefficient, rankIndex)
-  if (coeff === 0) return ''
-  const pct = formatResolvedNumber(coeff * 100)
-  return `(+ ${pct}% ${ratioStatDisplayLabel(ratio.stat)})`
+/** Stats between 0 and 1: a large coefficient reads `23 ×`, not `2300%`. */
+const UNIT_STATS = new Set(['critChance', 'cooldownReduction'])
+
+/** `57.5% AD × Crit Chance`, same wording as the backend's `formatRatioAmount`. */
+function formatRatioCoefficient(ratio: TooltipRatio, coeff: number): string {
+  const label = [ratio.stat, ratio.per]
+    .flatMap(stat => (stat ? [ratioStatDisplayLabel(stat)] : []))
+    .join(' × ')
+  return UNIT_STATS.has(ratio.stat) && Math.abs(coeff) >= 5
+    ? `${formatResolvedNumber(coeff)} × ${label}`
+    : `${formatResolvedNumber(coeff * 100)}% ${label}`
 }
 
 function formatRatioSuffix(
-  ratio: { stat: string; coefficient: number[] | number },
+  ratio: TooltipRatio,
   rankIndex: number,
   stats: TheorycraftBuildStats,
   useLiveBuildStats = false
@@ -347,16 +339,13 @@ function formatRatioSuffix(
   const coeff = ratioAtRank(ratio.coefficient, rankIndex)
   if (coeff === 0) return ''
 
-  const statAmount = statValue(stats, ratio.stat) * coeff
-  const scaleClass = ratioScaleClass(ratio.stat)
-
-  if (useLiveBuildStats || statAmount > 0) {
-    return `<span class="tooltip-tag ${scaleClass}">(+ ${formatResolvedNumber(statAmount)})</span>`
-  }
-
-  const percentPart = formatRatioPercentSuffix(ratio, rankIndex)
-  if (!percentPart) return ''
-  return `<span class="tooltip-tag ${scaleClass}">${percentPart}</span>`
+  const amount = ratioAmount(ratio, coeff, stats, useLiveBuildStats)
+  const text =
+    amount === null
+      ? formatRatioCoefficient(ratio, Math.abs(coeff))
+      : formatResolvedNumber(Math.abs(amount))
+  const sign = (amount ?? coeff) < 0 ? '-' : '+'
+  return `<span class="tooltip-tag ${ratioScaleClass(ratio.stat)}">(${sign} ${text})</span>`
 }
 
 function computeCalculationValue(
@@ -371,6 +360,7 @@ function computeCalculationValue(
       baseValues: calculation.baseValues,
       ratios: calculation.ratios.map(ratio => ({
         stat: ratio.stat,
+        per: ratio.per,
         coefficient: ratio.coefficient,
         type: (ratio.type as 'physical' | 'magic' | 'true') ?? 'physical',
       })),

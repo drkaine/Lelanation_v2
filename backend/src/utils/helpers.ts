@@ -123,17 +123,6 @@ export function isValidPatchUrl(url: string): boolean {
 }
 
 /**
- * Sanitize filename component
- */
-export function sanitizeFilename(str: string): string {
-  return str
-    .toLowerCase()
-    .replace(/[^a-z0-9.-]/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '');
-}
-
-/**
  * Parse date from patch notes page
  * Returns ISO string or null
  */
@@ -176,18 +165,18 @@ export function parsePatchDate(dateString: string): string | null {
         // "May 28, 2025" - Month first
         const month = months[match[1].toLowerCase()];
         if (month === undefined) continue;
-        date = new Date(parseInt(match[3]), month, parseInt(match[2]));
+        date = new Date(Date.UTC(parseInt(match[3]), month, parseInt(match[2])));
       } else if (i === 1) {
         // "28 May 2025" - Day first
         const month = months[match[2].toLowerCase()];
         if (month === undefined) continue;
-        date = new Date(parseInt(match[3]), month, parseInt(match[1]));
+        date = new Date(Date.UTC(parseInt(match[3]), month, parseInt(match[1])));
       } else if (i === 2) {
         // "2025-05-28" - ISO format YYYY-MM-DD
-        date = new Date(parseInt(match[1]), parseInt(match[2]) - 1, parseInt(match[3]));
+        date = new Date(Date.UTC(parseInt(match[1]), parseInt(match[2]) - 1, parseInt(match[3])));
       } else if (i === 3) {
         // "28/05/2025" - DD/MM/YYYY
-        date = new Date(parseInt(match[3]), parseInt(match[2]) - 1, parseInt(match[1]));
+        date = new Date(Date.UTC(parseInt(match[3]), parseInt(match[2]) - 1, parseInt(match[1])));
       } else {
         continue;
       }

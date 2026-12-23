@@ -85,10 +85,3 @@ export function assignTiersFromNotes(
   capExtremeBottom(tiers, notesDesc, d)
   return tiers
 }
-
-export const __tierListAssignTestables = {
-  baseTierFromScaled,
-  capExtremeTop,
-  capExtremeBottom,
-  scaledTierNote,
-}

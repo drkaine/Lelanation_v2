@@ -192,7 +192,7 @@ const visionPageSize = computed({
                 class="rounded bg-primary/10 px-2 py-1.5"
               >
                 <div class="text-[10px] uppercase text-text/55">
-                  {{ p.t('statisticsPage.visionMetric.' + key) }}
+                  {{ p.t(`statisticsPage.visionMetric.${key}`) }}
                 </div>
                 <div class="font-bold tabular-nums text-text">
                   {{ formatVisionValue(key, visionValue(row, key)) }}
@@ -227,7 +227,7 @@ const visionPageSize = computed({
                 ]"
               >
                 <button type="button" class="vi-dsort" @click="p.setVisionSort(key)">
-                  {{ p.t('statisticsPage.visionMetric.' + key) }}{{ sortIndicator(key) }}
+                  {{ p.t(`statisticsPage.visionMetric.${key}`) }}{{ sortIndicator(key) }}
                 </button>
                 <button
                   v-if="p.visionTableRefData"

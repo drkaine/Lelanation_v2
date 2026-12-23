@@ -10,7 +10,7 @@ async function main(): Promise<void> {
   const communityDragonService = new CommunityDragonService()
   const staticAssetsService = new StaticAssetsService()
 
-  const result = await communityDragonService.syncRankedEmblems()
+  const result = await communityDragonService.syncGroup('rankedEmblems')
   if (result.isErr()) {
     console.error('[syncRankedEmblems] Failed:', result.unwrapErr())
     process.exitCode = 1

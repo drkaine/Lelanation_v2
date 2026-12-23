@@ -49,12 +49,6 @@ export const AGGREGATE_TABLES = [
   "match_aggregated",
 ] as const;
 
-export async function truncateAggregateTables(): Promise<void> {
-  await sql.unsafe(
-    `TRUNCATE ${AGGREGATE_TABLES.join(", ")} RESTART IDENTITY CASCADE`,
-  );
-}
-
 /**
  * Renvoie le nombre de matchs ré-agrégés. Construction dans les tables fantômes hors verrou
  * (le batch du poller continue), puis rattrapage et bascule sous le verrou d'agrégation.

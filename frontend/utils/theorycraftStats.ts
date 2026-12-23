@@ -95,20 +95,23 @@ export function championWithStatsForBuild(champion: Champion): Champion {
   return { ...champion, stats }
 }
 
-function baseAdAtLevel(champion: Champion, level: number): number {
+const finiteOrZero = (value: unknown): number =>
+  Number.isFinite(Number(value)) ? Number(value) : 0
+
+type GrowingStat = 'hp' | 'attackdamage' | 'armor' | 'spellblock'
+
+/** Champion's own stat at this level, without runes or items. */
+function baseStatAtLevel(champion: Champion, stat: GrowingStat, level: number): number {
   const stats = resolveChampionStatsForBuild(champion)
   if (!stats) return 0
-  const safe = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0)
-  const levelMultiplier = championGrowthMultiplier(level)
-  return safe(stats.attackdamage) + safe(stats.attackdamageperlevel) * levelMultiplier
+  return (
+    finiteOrZero(stats[stat]) +
+    finiteOrZero(stats[`${stat}perlevel`]) * championGrowthMultiplier(level)
+  )
 }
 
 export function baseHpAtLevel(champion: Champion, level: number): number {
-  const stats = resolveChampionStatsForBuild(champion)
-  if (!stats) return 0
-  const safe = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0)
-  const levelMultiplier = championGrowthMultiplier(level)
-  return safe(stats.hp) + safe(stats.hpperlevel) * levelMultiplier
+  return baseStatAtLevel(champion, 'hp', level)
 }
 
 export function passiveRankForChampionLevel(level: number): number {
@@ -293,23 +296,32 @@ export function toTheorycraftBuildStats(
   champion: Champion,
   level: number
 ): TheorycraftBuildStats {
-  const baseAd = baseAdAtLevel(champion, level)
-  const baseHp = baseHpAtLevel(champion, level)
-  const totalAd = calculated.attackDamage
-  const bonusAd = Math.max(0, totalAd - baseAd)
+  const bonus = (total: number, base: number) => Math.max(0, total - base)
+  const base = (stat: GrowingStat) => baseStatAtLevel(champion, stat, level)
+  const championStats = resolveChampionStatsForBuild(champion)
+  const baseAttackSpeed = finiteOrZero(championStats?.attackspeed)
+  const baseMoveSpeed = finiteOrZero(championStats?.movespeed)
 
   return {
     level,
-    totalAD: totalAd,
-    bonusAD: bonusAd,
+    totalAD: calculated.attackDamage,
+    bonusAD: bonus(calculated.attackDamage, base('attackdamage')),
     AP: calculated.abilityPower,
     totalHP: calculated.health,
-    bonusHP: Math.max(0, calculated.health - baseHp),
+    bonusHP: bonus(calculated.health, base('hp')),
     armor: calculated.armor,
+    bonusArmor: bonus(calculated.armor, base('armor')),
     magicResist: calculated.magicResist,
+    bonusMagicResist: bonus(calculated.magicResist, base('spellblock')),
     maxMana: calculated.mana,
     critChance: calculated.critChance,
     critDamage: calculated.critDamage,
     cooldownReduction: calculated.cooldownReduction ?? 0,
+    attackSpeed: calculated.attackSpeed,
+    bonusAttackSpeed: baseAttackSpeed ? bonus(calculated.attackSpeed / baseAttackSpeed, 1) : 0,
+    moveSpeed: calculated.movementSpeed,
+    bonusMoveSpeed: bonus(calculated.movementSpeed, baseMoveSpeed),
+    lethality: calculated.lethality,
+    lifeSteal: calculated.lifeSteal,
   }
 }

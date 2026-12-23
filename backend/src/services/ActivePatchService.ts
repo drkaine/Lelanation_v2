@@ -39,11 +39,6 @@ export async function getConfiguredPatchLabels(): Promise<string[]> {
     .filter(Boolean)
 }
 
-/** @deprecated No-op — patches are LIST partitions; config + match_outcome_stats drive UI. */
-export async function syncActivePatches(): Promise<number> {
-  return (await getPatchMatchCountsFromDb()).length
-}
-
 /** Ensures match-filters config is loadable after a Data Dragon sync. */
 export async function syncActivePatchesFromConfigAndCounts(): Promise<number> {
   const patches = await getConfiguredPatchLabels()

@@ -7,14 +7,14 @@ import type { JungleCampEntry } from "./junglePathExtract.js";
  * camps observés (ordre et instant) + rythme moyen + trajet le plus court entre camps.
  */
 
-/** Apparition des camps (1:30). */
-const CAMP_SPAWN_MS = 90_000;
+/** Apparition des camps : 0:55 depuis le patch 26.1 (1:30 avant). */
+const CAMP_SPAWN_MS = 55_000;
 /** Durée moyenne d'un camp, trajet compris. */
 const CAMP_STEP_MS = 22_000;
 /** Au-delà, l'observation ne fait plus partie du premier clear. */
-const FIRST_CLEAR_WINDOW_MS = 270_000;
+const FIRST_CLEAR_WINDOW_MS = CAMP_SPAWN_MS + 180_000;
 /** Crabe gardé après le clear s'il est pris avant. */
-const SCUTTLE_WINDOW_MS = 330_000;
+const SCUTTLE_WINDOW_MS = CAMP_SPAWN_MS + 240_000;
 const SHORT_CLEAR_CAMPS = 3;
 const FULL_CLEAR_CAMPS = 6;
 const ORDER_PENALTY = 4_000;

@@ -468,7 +468,7 @@ const tierListMobileSortOptions = computed<StatisticsMobileSortOption[]>(() => {
                   {{
                     row.tier === 'D'
                       ? p.t('statisticsPage.tierF')
-                      : p.t('statisticsPage.tier' + row.tier)
+                      : p.t(`statisticsPage.tier${row.tier}`)
                   }}
                 </span>
               </div>

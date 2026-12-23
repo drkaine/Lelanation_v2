@@ -1,12 +1,5 @@
 import type { BuildNotesEntityType } from '@lelanation/shared-types'
-
-function escapeHtmlAttr(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/"/g, '&quot;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-}
+import { escapeHtml } from './allowedUserLinks'
 
 export function buildNotesEntityHtml(options: {
   type: BuildNotesEntityType
@@ -15,12 +8,12 @@ export function buildNotesEntityHtml(options: {
   imageUrl?: string
 }): string {
   const { type, id, label, imageUrl } = options
-  const safeLabel = escapeHtmlAttr(label)
-  const safeId = escapeHtmlAttr(id)
-  const safeType = escapeHtmlAttr(type)
+  const safeLabel = escapeHtml(label)
+  const safeId = escapeHtml(id)
+  const safeType = escapeHtml(type)
   let html = `<span class="notes-entity" contenteditable="false" data-entity-type="${safeType}" data-entity-id="${safeId}" data-entity-label="${safeLabel}">`
   if (imageUrl) {
-    html += `<img class="notes-entity-icon" src="${escapeHtmlAttr(imageUrl)}" alt="${safeLabel}" />`
+    html += `<img class="notes-entity-icon" src="${escapeHtml(imageUrl)}" alt="${safeLabel}" />`
   } else {
     html += safeLabel
   }

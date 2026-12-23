@@ -41,12 +41,16 @@ function leafKeys(messages: Record<string, unknown>, prefix = ''): string[] {
 const locale = (lang: string) =>
   leafKeys(JSON.parse(readFileSync(join(root, 'i18n/locales', `${lang}.json`), 'utf8')))
 
-/** Literal keys passed to `t('…')` / `$t('…')` (concatenated or templated keys are skipped). */
-function calledKeys(): Map<string, string> {
+/** A `t()` call: the capture is the whole key, or the static prefix of a templated one. */
+const LITERAL_KEY = /\$?\bt\(\s*['"]([\w.-]+)['"]\s*[,)]/g
+const TEMPLATED_KEY_PREFIX = /\$?\bt\(\s*`([\w.-]+)\$\{/g
+
+/** Keys captured by `pattern` in the sources, with the first file calling each. */
+function calledKeys(pattern: RegExp): Map<string, string> {
   const calls = new Map<string, string>()
   for (const file of SOURCE_DIRS.flatMap(dir => sourceFiles(join(root, dir)))) {
     const src = readFileSync(file, 'utf8')
-    for (const [, , key] of src.matchAll(/\$?\bt\(\s*(['"])([\w.-]+)\1\s*[,)]/g)) {
+    for (const [, key] of src.matchAll(pattern)) {
       if (key && !calls.has(key)) calls.set(key, file.slice(root.length + 1))
     }
   }
@@ -64,9 +68,18 @@ describe('i18n keys', () => {
 
   it('every literal t() key exists in fr and en', () => {
     const defined = new Set(fr.filter(key => en.includes(key)))
-    const missing = [...calledKeys()]
+    const missing = [...calledKeys(LITERAL_KEY)]
       .filter(([key]) => !defined.has(key))
       .map(([key, file]) => `${key} (${file})`)
+    expect(missing).toEqual([])
+  })
+
+  it('every templated t() key has a prefix defined in fr and en', () => {
+    const called = [...calledKeys(TEMPLATED_KEY_PREFIX)]
+    const missing = called
+      .filter(([prefix]) => ![fr, en].every(keys => keys.some(key => key.startsWith(prefix))))
+      .map(([prefix, file]) => `${prefix}* (${file})`)
+    expect(called.length).toBeGreaterThan(0)
     expect(missing).toEqual([])
   })
 })

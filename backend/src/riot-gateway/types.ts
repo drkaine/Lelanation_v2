@@ -1,5 +1,5 @@
 export type ApiKeyType = 'personal' | 'production';
-export type HttpMethod = 'GET';
+
 export type LogLevel = 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal';
 export type RequestPriority = 'high' | 'normal';
 export type RetryReason = '429' | '5xx' | 'network';
@@ -27,14 +27,6 @@ export type GatewayEvent =
   | 'gateway:shutdown_start'
   | 'gateway:shutdown_complete'
   | 'gateway:watchdog_triggered';
-
-export interface RateLimitWindow {
-  limit: number;
-  windowMs: number;
-  used: number;
-  resetAt: number;
-  saturatedUntil?: number;
-}
 
 export interface BucketState {
   bucketId: string;

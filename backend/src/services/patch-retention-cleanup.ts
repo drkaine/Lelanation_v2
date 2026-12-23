@@ -69,6 +69,3 @@ export async function purgeStaleRankHistory(): Promise<PatchRetentionPurgeResult
     skipped: false,
   };
 }
-
-/** @deprecated Utiliser `purgeStaleRankHistory`. */
-export const purgeStaleProcessedMatchesAndRankHistory = purgeStaleRankHistory;

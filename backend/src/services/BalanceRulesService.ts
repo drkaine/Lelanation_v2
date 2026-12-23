@@ -172,7 +172,3 @@ export async function writeBalanceRules(input: unknown): Promise<{
   }
   return { ok: true, data: sanitized }
 }
-
-export function getBalanceRulesFilePath(): string {
-  return BALANCE_RULES_FILE
-}

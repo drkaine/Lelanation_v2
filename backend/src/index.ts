@@ -13,7 +13,7 @@ import {
 import { setupStatsPrewarm } from './cron/statsPrewarm.js'
 import compression from 'compression'
 import { createCorsMiddleware } from './utils/cors.js'
-import { createRateLimit } from './utils/httpRateLimit.js'
+import { mountRequestLimits } from './utils/requestLimits.js'
 import syncRoutes from './routes/sync.js'
 import gameDataRoutes from './routes/gameData.js'
 import youtubeRoutes from './routes/youtube.js'
@@ -80,18 +80,7 @@ app.use((_req, res, next) => {
 })
 app.use(createCorsMiddleware())
 app.use(compression())
-// Routes that legitimately receive large payloads (shared build bundles, admin tools).
-app.use(['/api/share-builds', '/api/shared-builds', '/api/admin', '/api/matchup-guides'], express.json({ limit: '12mb' }))
-// Everything else is small JSON: cap it to limit memory/CPU abuse.
-app.use(express.json({ limit: '1mb' }))
-app.use(
-  createRateLimit({
-    windowMs: 60_000,
-    max: 300,
-    keyPrefix: 'api',
-    loopbackMultiplier: 10,
-  })
-)
+mountRequestLimits(app)
 
 // Request metrics (very lightweight)
 const metrics = MetricsService.getInstance()

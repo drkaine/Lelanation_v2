@@ -65,7 +65,7 @@ function firstPctRaw(key: string, side: 'win' | 'loss' | 'blue' | 'red'): number
 function objectiveCompareLabel(key: string): string {
   return key === 'firstBlood'
     ? p.t('statisticsPage.overviewTeamsFirstBlood')
-    : p.t('statisticsPage.overviewTeamsObjective_' + key)
+    : p.t(`statisticsPage.overviewTeamsObjective_${key}`)
 }
 
 const objectivesGap = computed(() => {
@@ -1635,17 +1635,17 @@ function drakeDropdownCountLabel(count: number): string {
               :aria-pressed="objectivesCompareMode === m"
               @click="objectivesCompareMode = m"
             >
-              {{ p.t('statisticsPage.objectivesGapMode_' + m) }}
+              {{ p.t(`statisticsPage.objectivesGapMode_${m}`) }}
             </button>
           </div>
         </header>
         <div class="obj-gap__legend">
           <span>{{ p.t('statisticsPage.objectivesGapSorted') }}</span>
           <span class="obj-gap__key obj-gap__key--a">{{
-            p.t('statisticsPage.objectivesGapA_' + objectivesCompareMode)
+            p.t(`statisticsPage.objectivesGapA_${objectivesCompareMode}`)
           }}</span>
           <span class="obj-gap__key obj-gap__key--b">{{
-            p.t('statisticsPage.objectivesGapB_' + objectivesCompareMode)
+            p.t(`statisticsPage.objectivesGapB_${objectivesCompareMode}`)
           }}</span>
           <span class="obj-gap__num">{{ p.t('statisticsPage.objectivesGapCol') }}</span>
         </div>
@@ -1765,25 +1765,25 @@ function drakeDropdownCountLabel(count: number): string {
                       <img
                         v-if="p.objectiveIconSrc(key)"
                         :src="p.objectiveIconSrc(key)"
-                        :alt="p.t('statisticsPage.overviewTeamsObjective_' + key)"
+                        :alt="p.t(`statisticsPage.overviewTeamsObjective_${key}`)"
                         class="h-4 w-4 object-contain"
                         loading="lazy"
                         decoding="async"
                         @error="p.onObjectiveIconError($event, key)"
                       />
-                      {{ p.t('statisticsPage.overviewTeamsObjective_' + key) }}
+                      {{ p.t(`statisticsPage.overviewTeamsObjective_${key}`) }}
                     </button>
                     <div v-else class="flex items-center gap-1 font-medium text-text/90">
                       <img
                         v-if="p.objectiveIconSrc(key)"
                         :src="p.objectiveIconSrc(key)"
-                        :alt="p.t('statisticsPage.overviewTeamsObjective_' + key)"
+                        :alt="p.t(`statisticsPage.overviewTeamsObjective_${key}`)"
                         class="h-4 w-4 object-contain"
                         loading="lazy"
                         decoding="async"
                         @error="p.onObjectiveIconError($event, key)"
                       />
-                      {{ p.t('statisticsPage.overviewTeamsObjective_' + key) }}
+                      {{ p.t(`statisticsPage.overviewTeamsObjective_${key}`) }}
                     </div>
                   </td>
                   <td class="px-1 py-1.5 text-center">
@@ -2268,25 +2268,25 @@ function drakeDropdownCountLabel(count: number): string {
                       <img
                         v-if="p.objectiveIconSrc(key)"
                         :src="p.objectiveIconSrc(key)"
-                        :alt="p.t('statisticsPage.overviewTeamsObjective_' + key)"
+                        :alt="p.t(`statisticsPage.overviewTeamsObjective_${key}`)"
                         class="h-4 w-4 object-contain"
                         loading="lazy"
                         decoding="async"
                         @error="p.onObjectiveIconError($event, key)"
                       />
-                      {{ p.t('statisticsPage.overviewTeamsObjective_' + key) }}
+                      {{ p.t(`statisticsPage.overviewTeamsObjective_${key}`) }}
                     </button>
                     <div v-else class="flex items-center gap-1 font-medium text-text/90">
                       <img
                         v-if="p.objectiveIconSrc(key)"
                         :src="p.objectiveIconSrc(key)"
-                        :alt="p.t('statisticsPage.overviewTeamsObjective_' + key)"
+                        :alt="p.t(`statisticsPage.overviewTeamsObjective_${key}`)"
                         class="h-4 w-4 object-contain"
                         loading="lazy"
                         decoding="async"
                         @error="p.onObjectiveIconError($event, key)"
                       />
-                      {{ p.t('statisticsPage.overviewTeamsObjective_' + key) }}
+                      {{ p.t(`statisticsPage.overviewTeamsObjective_${key}`) }}
                     </div>
                   </td>
                   <td class="px-1 py-1.5 text-center">

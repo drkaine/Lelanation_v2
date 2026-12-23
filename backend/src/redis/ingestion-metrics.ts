@@ -19,10 +19,6 @@ export async function recordAggregatedMatch(matchId?: string): Promise<void> {
   await redis.zremrangebyscore(INGESTED_MATCHES_KEY, 0, now - TWO_HOURS_MS);
 }
 
-export async function countAggregatedMatchesSince(sinceMs: number, untilMs = Date.now()): Promise<number> {
-  return redis.zcount(INGESTED_MATCHES_KEY, sinceMs, untilMs);
-}
-
 export async function fetchIngestionThroughputMetrics(
   now = Date.now(),
 ): Promise<IngestionThroughputMetrics> {

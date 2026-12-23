@@ -223,7 +223,7 @@ describe('PollerDbConsumer', () => {
         errors: [],
       },
     });
-    await vi.waitFor(() => expect(updateLastSeen).toHaveBeenCalledWith('player-a'));
+    await vi.waitFor(() => expect(updateLastSeen).toHaveBeenCalledWith('player-a', undefined));
   });
 
   test('T11 onSessionComplete clears pending state', async () => {

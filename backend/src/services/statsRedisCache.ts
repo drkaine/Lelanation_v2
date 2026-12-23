@@ -76,14 +76,16 @@ export async function statsRedisCacheSet(
   }
 }
 
+/** Vide un namespace pour toutes les régions et tous les filtres OTP. */
 export async function statsRedisCacheDelNamespace(namespace: string): Promise<void> {
-  const prefix = `${STATS_REDIS_PREFIX}${namespace}:`
+  const inNamespace = new RegExp(`^${STATS_REDIS_PREFIX}(?:r=[^:]*:)?(?:otp=[^:]*:)?${namespace}:`)
   for (const key of [...memoryFallback.keys()]) {
-    if (key.startsWith(prefix)) memoryFallback.delete(key)
+    if (inNamespace.test(key)) memoryFallback.delete(key)
   }
   if (!REDIS_CACHE_ENABLED || redis.status !== 'ready') return
   try {
-    const keys = await redis.keys(`${prefix}*`)
+    const candidates = await redis.keys(`${STATS_REDIS_PREFIX}*${namespace}:*`)
+    const keys = candidates.filter((key) => inNamespace.test(key))
     if (keys.length > 0) await redis.del(...keys)
   } catch {
     // ignore

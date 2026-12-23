@@ -1,3 +1,4 @@
+import { ratioStatValue, statValue } from '../utils/theorycraftStatValue'
 import type {
   TheorycraftBuildStats,
   TheorycraftDamageFormula,
@@ -22,12 +23,6 @@ function ratioAtRank(coefficient: number[] | number, rankIndex: number): number 
   return Number.isFinite(coefficient) ? coefficient : 0
 }
 
-function statValue(stats: TheorycraftBuildStats, key: string): number {
-  const typedKey = key as keyof TheorycraftBuildStats
-  const value = stats[typedKey]
-  return value !== undefined && Number.isFinite(value) ? value : 0
-}
-
 function baseAtRank(baseValues: number[], rankIndex: number): number {
   if (!Array.isArray(baseValues) || baseValues.length === 0) return 0
   const safeIndex = Math.max(0, Math.min(rankIndex, baseValues.length - 1))
@@ -48,7 +43,7 @@ export function calculateDamageFormula(
 
   const ratioTotal = (formula.ratios ?? []).reduce((sum, ratio) => {
     const coeff = ratioAtRank(ratio.coefficient, rankIndex)
-    return sum + statValue(stats, String(ratio.stat)) * coeff
+    return sum + ratioStatValue(ratio, stat => statValue(stats, stat)) * coeff
   }, 0)
 
   const total = Math.max(0, base + ratioTotal)

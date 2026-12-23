@@ -17,6 +17,12 @@ const {
   buildChampionSharedVariableMap,
 } = theorycraftTooltipTestUtils
 
+/** Données publiques figées du patch 16.10 (CommunityDragon, DDragon), réduites aux champions testés. */
+const FIXTURES_DIR = join(import.meta.dirname, '../../tests/fixtures/theorycraft-16.10')
+const fixture = <T = Record<string, unknown>>(name: string): T =>
+  JSON.parse(readFileSync(join(FIXTURES_DIR, `${name}.json`), 'utf-8')) as T
+const championBinFixture = (id: string) => fixture(`${id}.bin`)
+
 test('formatValueSeries collapses uniform values', () => {
   assert.equal(formatValueSeries([40, 40, 40, 40, 40]), '40')
   assert.equal(formatValueSeries([20, 45, 70, 95, 120], ' / '), '20 / 45 / 70 / 95 / 120')
@@ -31,8 +37,7 @@ test('trimByMaxRank skips leading rank-0 bin slot', () => {
 })
 
 test('Ornn Q totaldamage aligns base and AD ratio from bin', () => {
-  const binPath = join(process.cwd(), 'data/theorycraft-cache/cdragon-bin-ornn.json')
-  const championBin = JSON.parse(readFileSync(binPath, 'utf-8')) as Record<string, unknown>
+  const championBin = championBinFixture('ornn')
   const binSpell = findBinSpellForDDragon(championBin, ['OrnnQ'])
   assert.ok(binSpell)
 
@@ -79,14 +84,12 @@ test('Ornn Q totaldamage aligns base and AD ratio from bin', () => {
 
 test('Ornn W export includes header stats and tick stats', () => {
   const { buildExportedSpell } = theorycraftTooltipTestUtils
-  const championFullPath = join(process.cwd(), 'data', 'game', '16.10.1', 'fr_FR', 'championFull.json')
-  const championFull = JSON.parse(readFileSync(championFullPath, 'utf-8')) as {
+  const championFull = { data: fixture('champions.fr') } as {
     data: { Ornn: { spells: Array<Record<string, unknown>> } }
   }
   const ddSpell = championFull.data.Ornn.spells[1]
   assert.ok(ddSpell)
-  const binPath = join(process.cwd(), 'data/theorycraft-cache/cdragon-bin-ornn.json')
-  const championBin = JSON.parse(readFileSync(binPath, 'utf-8')) as Record<string, unknown>
+  const championBin = championBinFixture('ornn')
   const binSpell = findBinSpellForDDragon(championBin, ['OrnnW'])
   assert.ok(binSpell)
 
@@ -112,8 +115,7 @@ test('Ornn W export includes header stats and tick stats', () => {
 
 test('buildExportedSpell exports runtime tooltip and calculations metadata', () => {
   const { buildExportedSpell } = theorycraftTooltipTestUtils
-  const binPath = join(process.cwd(), 'data/theorycraft-cache/cdragon-bin-ornn.json')
-  const championBin = JSON.parse(readFileSync(binPath, 'utf-8')) as Record<string, unknown>
+  const championBin = championBinFixture('ornn')
   const binSpell = findBinSpellForDDragon(championBin, ['OrnnQ'])
   assert.ok(binSpell)
 
@@ -152,8 +154,7 @@ test('buildExportedSpell exports runtime tooltip and calculations metadata', () 
 })
 
 test('Ornn E armor and MR ratios use dedicated scale colors in HTML', () => {
-  const binPath = join(process.cwd(), 'data/theorycraft-cache/cdragon-bin-ornn.json')
-  const championBin = JSON.parse(readFileSync(binPath, 'utf-8')) as Record<string, unknown>
+  const championBin = championBinFixture('ornn')
   const binSpell = findBinSpellForDDragon(championBin, ['OrnnE'])
   assert.ok(binSpell)
 
@@ -166,13 +167,12 @@ test('Ornn E armor and MR ratios use dedicated scale colors in HTML', () => {
   }
   const cdSpell = { maxLevel: 5, coefficients: {}, effectAmounts: {} }
   const tooltip = parseTooltip(String(ddSpell.tooltip), ddSpell, cdSpell, binSpell)
-  assert.ok(tooltip.descriptionText.includes('(+ 40% bonusArmor)'))
-  assert.ok(tooltip.descriptionText.includes('(+ 40% bonusMagicResist)'))
+  assert.ok(tooltip.descriptionText.includes('(+ 40% bonus Armor)'))
+  assert.ok(tooltip.descriptionText.includes('(+ 40% bonus Magic Resist)'))
 })
 
 test('Ornn W brittlepercentmaxhpcalc resolves interpolated max HP percent', () => {
-  const binPath = join(process.cwd(), 'data/theorycraft-cache/cdragon-bin-ornn.json')
-  const championBin = JSON.parse(readFileSync(binPath, 'utf-8')) as Record<string, unknown>
+  const championBin = championBinFixture('ornn')
   const binSpell = findBinSpellForDDragon(championBin, ['OrnnW'])
   assert.ok(binSpell)
 
@@ -190,8 +190,7 @@ test('Ornn W brittlepercentmaxhpcalc resolves interpolated max HP percent', () =
 })
 
 test('Thresh E passive min/max damage resolves from bin BuffCounter calculations', () => {
-  const binPath = join(process.cwd(), 'data/theorycraft-cache/cdragon-bin-thresh.json')
-  const championBin = JSON.parse(readFileSync(binPath, 'utf-8')) as Record<string, unknown>
+  const championBin = championBinFixture('thresh')
   const binSpell = findBinSpellForDDragon(championBin, ['ThreshE'])
   assert.ok(binSpell)
 
@@ -201,7 +200,8 @@ test('Thresh E passive min/max damage resolves from bin BuffCounter calculations
   const maxDamage = calculations.find((c) => c.key === 'pattackdamagemax')
   assert.ok(minDamage)
   assert.ok(maxDamage)
-  assert.equal(minDamage.expression, '0')
+  // 1.7 dégât plat par âme : pas un pourcentage (mDisplayAsPercent absent du bin).
+  assert.equal(minDamage.expression, '(+ 1.7 per mark)')
   assert.ok(maxDamage.expression.includes('90'))
   assert.ok(maxDamage.expression.includes('AD'))
 
@@ -216,7 +216,7 @@ test('Thresh E passive min/max damage resolves from bin BuffCounter calculations
   const cdSpell = { maxLevel: 5, coefficients: {}, effectAmounts: {} }
   const tooltip = parseTooltip(String(ddSpell.tooltip), ddSpell, cdSpell, binSpell)
   assert.ok(!tooltip.descriptionText.includes(' - '))
-  assert.match(tooltip.descriptionText, /\b0\b.*AD/)
+  assert.match(tooltip.descriptionText, /\(\+ 1\.7 per mark\).*\(\+ 1\.7 per mark\).*AD/)
 })
 
 test('Kindred Q resolves damage and attack speed from DDragon effects', () => {
@@ -317,14 +317,12 @@ test('Malphite W strips %i:scaleArmor% and unresolved f1/f2 parentheticals', () 
 
 test('Akali Q resolves split AD/AP tooltip tokens', async () => {
   const { parseTooltip, findBinSpellForDDragon } = theorycraftTooltipTestUtils
-  const championFullPath = join(process.cwd(), 'data', 'game', '16.10.1', 'fr_FR', 'championFull.json')
-  const championFull = JSON.parse(readFileSync(championFullPath, 'utf-8')) as {
+  const championFull = { data: fixture('champions.fr') } as {
     data: { Akali: { spells: Array<Record<string, unknown>> } }
   }
   const ddSpell = championFull.data.Akali.spells[0]
   assert.ok(ddSpell)
-  const binPath = join(process.cwd(), 'data/theorycraft-cache/cdragon-bin-akali.json')
-  const championBin = JSON.parse(readFileSync(binPath, 'utf-8')) as Record<string, unknown>
+  const championBin = championBinFixture('akali')
   const binSpell = findBinSpellForDDragon(championBin, [String(ddSpell.id ?? ''), 'AkaliQ'])
   assert.ok(binSpell)
   const raw =
@@ -341,8 +339,7 @@ test('Akali Q resolves split AD/AP tooltip tokens', async () => {
 test('Akali passive bin spell is discovered from AkaliP script name', async () => {
   const { findPassiveBinSpell, extractBinCalculations, extractBinDataValues } =
     theorycraftTooltipTestUtils
-  const binPath = join(process.cwd(), 'data/theorycraft-cache/cdragon-bin-akali.json')
-  const championBin = JSON.parse(readFileSync(binPath, 'utf-8')) as Record<string, unknown>
+  const championBin = championBinFixture('akali')
   const passiveBin = findPassiveBinSpell(championBin, 'Akali')
   assert.ok(passiveBin)
   const dataValues = extractBinDataValues(passiveBin, 18)
@@ -356,16 +353,13 @@ test('Akali passive bin spell is discovered from AkaliP script name', async () =
 })
 
 test('Akali passive uses detailed stringtable tooltip with damage values', async () => {
-  const { resolvePassiveTooltipContent, parseTooltip } = theorycraftTooltipTestUtils
-  const stringTableRes = await fetch(
-    'https://raw.communitydragon.org/latest/game/fr_fr/data/menu/en_us/lol.stringtable.json',
-    { headers: { 'User-Agent': 'Mozilla/5.0' } }
-  )
-  assert.ok(stringTableRes.ok)
-  const stringTable = ((await stringTableRes.json()) as { entries?: Record<string, string> }).entries ?? {}
+  const { findPassiveBinSpell, resolvePassiveTooltipContent, parseTooltip } = theorycraftTooltipTestUtils
+  const passiveBinSpell = findPassiveBinSpell(championBinFixture('akali'), 'Akali')
+  assert.ok(passiveBinSpell)
+  const stringTable = fixture<Record<string, string>>('stringtable.fr')
   const content = resolvePassiveTooltipContent({
     championId: 'Akali',
-    passiveBinSpell: null,
+    passiveBinSpell,
     stringTable,
   })
   assert.ok(content.main.includes('dégâts magiques') || content.main.includes('magicDamage'))
@@ -373,11 +367,12 @@ test('Akali passive uses detailed stringtable tooltip with damage values', async
     content.main,
     { id: 'AkaliPassive', maxrank: 18 },
     {},
-    null,
+    passiveBinSpell,
     new Map(),
     { isPassive: true }
   )
-  assert.ok(parsed.descriptionText.includes('45'))
+  // Niveaux 1/5/9/13/17 du bin 16.10 : 35, +3 par niveau, +9 dès le 8, +15 dès le 14.
+  assert.ok(parsed.descriptionText.includes('35 / 47 / 71 / 107 / 167'))
   assert.ok(
     parsed.descriptionText.includes('vitesse de déplacement') ||
       parsed.descriptionText.toLowerCase().includes('movement')
@@ -387,23 +382,16 @@ test('Akali passive uses detailed stringtable tooltip with damage values', async
 test('Gangplank Q resolves Pourparlers tooltip from stringtable when DDragon meta template', async () => {
   const { buildExportedSpell, findBinSpellForDDragon, resolveSpellTooltipContent } =
     theorycraftTooltipTestUtils
-  const championFullPath = join(process.cwd(), 'data', 'game', '16.10.1', 'fr_FR', 'championFull.json')
-  const championFull = JSON.parse(readFileSync(championFullPath, 'utf-8')) as {
+  const championFull = { data: fixture('champions.fr') } as {
     data: { Gangplank: { spells: Array<Record<string, unknown>> } }
   }
   const ddSpell = championFull.data.Gangplank.spells[0]
   assert.ok(ddSpell)
-  const binPath = join(process.cwd(), 'data/theorycraft-cache/cdragon-bin-gangplank.json')
-  const championBin = JSON.parse(readFileSync(binPath, 'utf-8')) as Record<string, unknown>
+  const championBin = championBinFixture('gangplank')
   const binSpell = findBinSpellForDDragon(championBin, [String(ddSpell.id ?? ''), 'GangplankQ'])
   assert.ok(binSpell)
 
-  const stringTableRes = await fetch(
-    'https://raw.communitydragon.org/latest/game/fr_fr/data/menu/en_us/lol.stringtable.json',
-    { headers: { 'User-Agent': 'Mozilla/5.0' } }
-  )
-  assert.ok(stringTableRes.ok)
-  const stringTable = ((await stringTableRes.json()) as { entries?: Record<string, string> }).entries ?? {}
+  const stringTable = fixture<Record<string, string>>('stringtable.fr')
 
   const resolved = resolveSpellTooltipContent({
     ddSpell,
@@ -432,17 +420,11 @@ test('Gangplank Q resolves Pourparlers tooltip from stringtable when DDragon met
 })
 
 test('Fiora passive uses detailed stringtable tooltip with resolved values', async () => {
-  const binPath = join(process.cwd(), 'data/theorycraft-cache/cdragon-bin-fiora.json')
-  const championBin = JSON.parse(readFileSync(binPath, 'utf-8')) as Record<string, unknown>
+  const championBin = championBinFixture('fiora')
   const binSpell = findPassiveBinSpell(championBin, 'Fiora')
   assert.ok(binSpell)
 
-  const stringTableRes = await fetch(
-    'https://raw.communitydragon.org/latest/game/fr_fr/data/menu/en_us/lol.stringtable.json'
-  )
-  assert.ok(stringTableRes.ok)
-  const stringTablePayload = (await stringTableRes.json()) as { entries?: Record<string, string> }
-  const stringTable = stringTablePayload.entries ?? {}
+  const stringTable = fixture<Record<string, string>>('stringtable.fr')
 
   const { main } = resolvePassiveTooltipContent({
     championId: 'Fiora',
@@ -468,8 +450,7 @@ test('Fiora passive uses detailed stringtable tooltip with resolved values', asy
 })
 
 test('Twitch passive resolves OnHit token and venom damage from bin', () => {
-  const binPath = '/tmp/twitch.bin.json'
-  const bin = JSON.parse(readFileSync(binPath, 'utf-8')) as Record<string, unknown>
+  const bin = championBinFixture('twitch')
   const binSpell = findBinSpellForDDragon(bin, ['TwitchDeadlyVenomMarker'])
   assert.ok(binSpell)
 
@@ -489,8 +470,7 @@ test('Twitch passive resolves OnHit token and venom damage from bin', () => {
 })
 
 test('Caitlyn passive headshot bonus uses level AD ratios without negative crit artifact', () => {
-  const binPath = join(process.cwd(), 'data/theorycraft-cache/cdragon-bin-caitlyn.json')
-  const championBin = JSON.parse(readFileSync(binPath, 'utf-8')) as Record<string, unknown>
+  const championBin = championBinFixture('caitlyn')
   const passiveBin = findPassiveBinSpell(championBin, 'Caitlyn')
   assert.ok(passiveBin)
 
@@ -550,8 +530,7 @@ test('Lee Sin W shield ratio defaults to AP when bin omits mStat', () => {
 
 test('extractStackDefinition exports Veigar passive AP stacks', () => {
   const { extractStackDefinition } = theorycraftTooltipTestUtils
-  const binPath = join(process.cwd(), 'data/theorycraft-cache/cdragon-bin-veigar.json')
-  const championBin = JSON.parse(readFileSync(binPath, 'utf-8')) as Record<string, unknown>
+  const championBin = championBinFixture('veigar')
   const passiveBin = findPassiveBinSpell(championBin, 'Veigar')
   assert.ok(passiveBin)
   const dataValues = extractBinDataValues(passiveBin!, 5)
@@ -576,8 +555,7 @@ test('extractStackDefinition exports Veigar passive AP stacks', () => {
 
 test('extractStackDefinition exports Cho Gath R feast HP stacks', () => {
   const { extractStackDefinition } = theorycraftTooltipTestUtils
-  const binPath = join(process.cwd(), 'data/theorycraft-cache/cdragon-bin-chogath.json')
-  const championBin = JSON.parse(readFileSync(binPath, 'utf-8')) as Record<string, unknown>
+  const championBin = championBinFixture('chogath')
   const feastBin = findBinSpellForDDragon(championBin, ['Feast', 'ChogathR'])
   assert.ok(feastBin)
   const dataValues = extractBinDataValues(feastBin!, 3)
@@ -612,8 +590,7 @@ test('extractStackDefinition exports Cho Gath R feast HP stacks', () => {
 
 test('extractStackDefinition exports Belveth attack speed stack tooltip vars', () => {
   const { extractStackDefinition } = theorycraftTooltipTestUtils
-  const binPath = join(process.cwd(), 'data/theorycraft-cache/cdragon-bin-belveth.json')
-  const championBin = JSON.parse(readFileSync(binPath, 'utf-8')) as Record<string, unknown>
+  const championBin = championBinFixture('belveth')
   const passiveBin = findPassiveBinSpell(championBin, 'Belveth')
   assert.ok(passiveBin)
   const dataValues = extractBinDataValues(passiveBin!, 5)
@@ -637,8 +614,7 @@ test('extractStackDefinition exports Belveth attack speed stack tooltip vars', (
 })
 
 test('Aatrox passive PDamage exports displayAsPercent for tooltip suffix', () => {
-  const binPath = '/tmp/aatrox.bin.json'
-  const championBin = JSON.parse(readFileSync(binPath, 'utf-8')) as Record<string, unknown>
+  const championBin = championBinFixture('aatrox')
   const passiveBin = findPassiveBinSpell(championBin, 'Aatrox')
   assert.ok(passiveBin)
 
@@ -657,11 +633,9 @@ test('Aatrox passive PDamage exports displayAsPercent for tooltip suffix', () =>
 test('Aatrox Q omits duplicate tooltipextended detail raw', () => {
   const { resolveSpellTooltipContent, buildChampionSharedVariableMap } =
     theorycraftTooltipTestUtils
-  const bin = JSON.parse(readFileSync('/tmp/aatrox.bin.json', 'utf-8')) as Record<string, unknown>
-  const dd = JSON.parse(readFileSync('/tmp/aatrox-dd.json', 'utf-8')).data.Aatrox
-  const stringTable = (JSON.parse(readFileSync('/tmp/lol.stringtable.json', 'utf-8')) as {
-    entries?: Record<string, string>
-  }).entries ?? {}
+  const bin = championBinFixture('aatrox')
+  const dd = fixture<{ Aatrox: { spells: Array<Record<string, unknown>> } }>('champions.fr').Aatrox
+  const stringTable = fixture<Record<string, string>>('stringtable.fr')
   const qSpell = dd.spells[0]
   const binSpell = findBinSpellForDDragon(bin, ['AatroxQ'])
   assert.ok(binSpell)
@@ -684,7 +658,7 @@ test('Corki passive resolves RapidReload bin calculations for tooltip variables'
   const { findPassiveBinSpell, findPassiveBinSpellForTooltip, extractBinDataValues, extractBinCalculations } =
     theorycraftTooltipTestUtils
 
-  const data = await (await fetch('https://raw.communitydragon.org/latest/game/data/characters/corki/corki.bin.json')).json()
+  const data = championBinFixture('corki')
   const passiveMainRaw =
     'Les attaques de Corki infligent <trueDamage>{{ AttackConversion*100 }}% de dégâts bruts bonus</trueDamage>.<br>Attaques : <trueDamage>{{ BasicAttackTOOLTIP }}</trueDamage>.<br>Coups critiques : <trueDamage>{{ CriticalStrikeTOOLTIP }}</trueDamage>.'
 
@@ -708,7 +682,7 @@ test('Darius passive bin spell is discovered from DariusHemoMarker script name',
   const { findPassiveBinSpell, extractBinDataValues, extractBinCalculations } =
     theorycraftTooltipTestUtils
 
-  const data = await (await fetch('https://raw.communitydragon.org/latest/game/data/characters/darius/darius.bin.json')).json()
+  const data = championBinFixture('darius')
   const passiveBin = findPassiveBinSpell(data, 'Darius')
   assert.ok(passiveBin)
 
@@ -797,10 +771,7 @@ test('validateExportedChampion détecte les corruptions de données', () => {
 
 test('binCharacterStats extrait les stats réelles du jeu depuis le bin Aatrox', () => {
   const { binCharacterStats } = theorycraftTooltipTestUtils
-  const bin = JSON.parse(readFileSync('/tmp/aatrox.bin.json', 'utf-8')) as Record<
-    string,
-    Record<string, unknown>
-  >
+  const bin = championBinFixture('aatrox')
   const stats = binCharacterStats(bin)
   assert.equal(stats.attackDamage, 60)
   assert.equal(stats.attackDamagePerLevel, 5)
@@ -822,6 +793,10 @@ test('auditDescriptionText détecte %% et fractions sans %, ignore durées et po
 
   // Légitimes : durées en secondes, séries suivies de %, valeurs entières.
   assert.deepEqual(auditDescriptionText('étourdissant pendant 0.4/0.55/0.7 sec'), [])
+  // Mel E : plage de durées, l'unité n'est écrite qu'après la seconde série.
+  assert.deepEqual(auditDescriptionText('pendant 0.8/0.9/1 à 1.6/1.9/2.2 sec (selon la distance)'), [])
+  assert.deepEqual(auditDescriptionText('for 0.8/0.9/1 to 1.6/1.9/2.2 seconds'), [])
+  assert.ok(auditDescriptionText('ralentit de 0.2/0.3/0.4 à 0.5/0.6/0.7 pendant 2 sec').length > 0)
   assert.deepEqual(auditDescriptionText('régénère 0.4 / 0.6 / 0.95 / 1.4 / 2.1% de ses PV max'), [])
   assert.deepEqual(auditDescriptionText('inflige 10 / 25 / 40 / 55 / 70 pts de dégâts'), [])
 })

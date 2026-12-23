@@ -713,6 +713,7 @@ import {
   parseStackDefinitions,
 } from '~/utils/theorycraftStacks'
 import { spellHasActivatableBuff } from '~/utils/theorycraftSpellBuffs'
+import { ratioStatValue, ratioStatValueForVsDamage } from '~/utils/theorycraftStatValue'
 import { getImageUrl } from '~/utils/imageUrl'
 import {
   addSplit,
@@ -2200,47 +2201,15 @@ function ratioCoefficientAtRank(coefficient: number[] | number, rankIndex: numbe
   return Number.isFinite(coefficient) ? coefficient : 0
 }
 
-function ratioStatValueForVsDamage(
-  stat: string,
-  attacker: TheorycraftBuildStats,
-  defender: TheorycraftBuildStats
-): number {
-  const normalized = String(stat ?? '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, '')
-
-  const fromAttacker: Record<string, number> = {
-    totalad: attacker.totalAD,
-    bonusad: attacker.bonusAD,
-    attackdamage: attacker.totalAD,
-    ap: attacker.AP,
-    abilitypower: attacker.AP,
-    totalhp: attacker.totalHP,
-    bonushp: attacker.bonusHP,
-    bonushealth: attacker.bonusHP,
-    armor: attacker.armor,
-    magicresist: attacker.magicResist,
-    maxmana: attacker.maxMana,
-    mana: attacker.maxMana,
-    lethality: Number(attackerRaw.value?.lethality ?? 0),
-  }
-
-  const fromDefender: Record<string, number> = {
-    targetmaxhealth: defender.totalHP,
-    targethealth: defender.totalHP,
-    enemytotalhp: defender.totalHP,
-    enemymxhp: defender.totalHP,
-    maxhealth: defender.totalHP,
-    maxhp: defender.totalHP,
-  }
-
-  if (normalized in fromDefender) return Number(fromDefender[normalized] ?? 0)
-  if (normalized in fromAttacker) return Number(fromAttacker[normalized] ?? 0)
-  return 0
-}
-
 function spellStatValue(stat: string): number {
-  return props.buildStats ? ratioStatValueForVsDamage(stat, props.buildStats, targetStats.value) : 0
+  return props.buildStats
+    ? ratioStatValueForVsDamage(
+        stat,
+        props.buildStats,
+        targetStats.value,
+        currentTargetHp().currentHp
+      )
+    : 0
 }
 
 /** Items of the attacking build, minus the ones disabled in theorycraft. */
@@ -2375,9 +2344,11 @@ function computeDamageVsChampion(
 
     for (const ratio of formula.ratios ?? []) {
       const coeff = ratioCoefficientAtRank(ratio.coefficient, rankIndex)
-      const statValue = ratioStatValueForVsDamage(String(ratio.stat ?? ''), attacker, defender)
+      const statAmount = ratioStatValue(ratio, stat =>
+        ratioStatValueForVsDamage(stat, attacker, defender, currentTargetHp().currentHp)
+      )
       const ratioType = normalizeDamageType((ratio as { type?: unknown }).type) ?? baseType
-      components[ratioType] += Math.max(0, coeff * statValue)
+      components[ratioType] += Math.max(0, coeff * statAmount)
     }
 
     const mitigatedSplit = mitigateSplit(

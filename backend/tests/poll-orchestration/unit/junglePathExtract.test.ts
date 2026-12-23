@@ -9,7 +9,7 @@ describe("mapSpatial", () => {
 });
 
 describe("extractJunglePath", () => {
-  test("builds path from camps before 6 minutes", () => {
+  test("builds path from camps before 10 minutes", () => {
     const result = extractJunglePath([
       { camp_type: "red", timestamp_ms: 90_000 },
       { camp_type: "krugs", timestamp_ms: 150_000 },
@@ -21,10 +21,10 @@ describe("extractJunglePath", () => {
     expect(result!.pathHash).toHaveLength(32);
   });
 
-  test("ignores camps after 6 minutes", () => {
+  test("ignores camps after 10 minutes", () => {
     const result = extractJunglePath([
       { camp_type: "blue", timestamp_ms: 100_000 },
-      { camp_type: "gromp", timestamp_ms: 400_000 },
+      { camp_type: "gromp", timestamp_ms: 700_000 },
     ]);
     expect(result?.pathSequence).toEqual(["blue_buff"]);
   });

@@ -55,17 +55,6 @@ export interface GameVersionsRecap {
   versions: GameVersionRecapEntry[]
 }
 
-export async function loadGameVersionsRecap(): Promise<Result<GameVersionsRecap, AppError>> {
-  const path = join(DATA_GAME, 'versions.json')
-  const r = await FileManager.readJson<GameVersionsRecap>(path)
-  if (r.isErr()) return r
-  const data = r.unwrap()
-  if (!data?.versions || !Array.isArray(data.versions)) {
-    return Result.err(new AppError('versions.json: missing or invalid versions', 'FILE_ERROR'))
-  }
-  return Result.ok(data)
-}
-
 /** releaseDate "YYYY-MM-DD" → début du jour en UTC (00:00:00), epoch secondes (Riot match-v5 ids). */
 export function releaseDateToStartOfDayUtcSeconds(releaseDate: string): number {
   const trimmed = (releaseDate ?? '').trim()
@@ -147,19 +136,6 @@ export function computeMatchIdsTimeWindow(
 }
 
 /**
- * Jours calendaires UTC après le `releaseDate` du patch live (version.json) pendant lesquels on ingère
- * aussi le patch N‑1 (fenêtre [releaseDate, releaseDate+grace] au sens `isWithinPatchRolloutGraceUtc`).
- * Défaut 2 (= releaseDate + 2 jours après le jour de release, même règle que les tests). Env: POLLER_PATCH_ROLLOUT_GRACE_DAYS.
- */
-export function getPollerPatchRolloutGraceDays(): number {
-  const raw = process.env.POLLER_PATCH_ROLLOUT_GRACE_DAYS
-  if (raw == null || raw === '') return 2
-  const n = Number.parseInt(raw, 10)
-  if (!Number.isFinite(n) || n < 0) return 2
-  return Math.min(n, 30)
-}
-
-/**
  * Rétention poller : supprimer `player_rank_history` antérieur à
  * `releaseDate(patch courant) − retentionDays` (UTC).
  *
@@ -176,12 +152,6 @@ export type PollerPatchRetentionConfig =
 export function getPollerPatchRetentionConfig(): PollerPatchRetentionConfig {
   const days = getAdminLimits().patchRetentionDays;
   return days > 0 ? { enabled: true, days } : { enabled: false };
-}
-
-/** @deprecated Prefer getPollerPatchRetentionConfig — 0 when retention disabled. */
-export function getPollerPatchRetentionDays(): number {
-  const config = getPollerPatchRetentionConfig();
-  return config.enabled ? config.days : 0;
 }
 
 /** Date ISO (YYYY-MM-DD) : conserver les lignes avec date >= cutoff ; supprimer si date < cutoff. */

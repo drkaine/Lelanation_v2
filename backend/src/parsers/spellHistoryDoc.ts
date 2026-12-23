@@ -8,10 +8,6 @@ export type SpellHistoryDoc = {
   sumTimestampMs?: number
 }
 
-export function emptySpellHistoryDoc(): SpellHistoryDoc {
-  return { order: '', tsBySlot: {}, sumTimestampMs: 0 }
-}
-
 export function spellOrderFromHistoryDoc(raw: unknown): string {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return ''
   const doc = raw as SpellHistoryDoc & Record<string, unknown>

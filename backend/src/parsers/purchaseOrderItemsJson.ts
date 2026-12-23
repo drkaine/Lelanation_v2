@@ -73,11 +73,6 @@ export function orderedEligibleItemIds(orderByItemId: Map<number, number>): numb
     .map(([itemId]) => itemId)
 }
 
-/** @deprecated Préférer `orderedEligibleItemIds` — conservé pour compat tests legacy. */
-export function uniquePurchaseOrderPositions(orderByItemId: Map<number, number>): number[] {
-  return orderedEligibleItemIds(orderByItemId)
-}
-
 /**
  * Expression SQL pour fusionner order_items à l'upsert (addition games/wins par itemId).
  * `columnRef` doit être qualifié (ex. champion_vs_stats.order_items).

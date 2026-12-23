@@ -12,10 +12,22 @@ export interface TheorycraftBuildStats {
   critDamage: number
   /** Fractional CDR from ability haste (0–1), items + shards. */
   cooldownReduction?: number
+  bonusArmor?: number
+  bonusMagicResist?: number
+  attackSpeed?: number
+  /** Fractional: 0.25 = +25 %. */
+  bonusAttackSpeed?: number
+  moveSpeed?: number
+  bonusMoveSpeed?: number
+  lethality?: number
+  /** Fractional: 0.1 = 10 %. */
+  lifeSteal?: number
 }
 
 export interface TheorycraftSpellRatio {
   stat: keyof TheorycraftBuildStats | string
+  /** Second stat the first one is multiplied by: AD × crit chance. */
+  per?: string
   coefficient: number[] | number
   type: 'physical' | 'magic' | 'true'
 }

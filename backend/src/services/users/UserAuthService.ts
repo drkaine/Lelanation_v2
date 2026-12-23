@@ -1,4 +1,5 @@
-import { createHash, randomBytes, randomInt, timingSafeEqual } from 'crypto'
+import { createHash, randomBytes } from 'crypto'
+import { randomCode, safeEqual } from '../../utils/secrets.js'
 import { hashPassword, verifyPassword } from './passwordHash.js'
 import type { InvitationRecord, UserRecord, UserRepository } from './UserRepository.js'
 import { canManageUser, invitableRoles, type UserRole } from './userRoles.js'
@@ -21,9 +22,6 @@ export const SESSION_TTL_MS = 30 * 24 * 3600_000
 const USERNAME_REGEX = /^[A-Za-z0-9_-]{3,24}$/
 const PASSWORD_MIN = 8
 const PASSWORD_MAX = 128
-/** No 0/O/1/I to avoid typos when the code is read aloud. */
-const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-
 interface Options {
   envAdmin?: { username: string; password: string }
   now?: () => Date
@@ -37,16 +35,7 @@ function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex')
 }
 
-/** Constant-time compare (hash first so lengths never leak). */
-function safeEqual(a: string, b: string): boolean {
-  return timingSafeEqual(createHash('sha256').update(a).digest(), createHash('sha256').update(b).digest())
-}
-
-function generateCode(): string {
-  const pick = () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]
-  const part = () => Array.from({ length: 4 }, pick).join('')
-  return `${part()}-${part()}`
-}
+const generateCode = (): string => `${randomCode(4)}-${randomCode(4)}`
 
 /** Accepts lowercase, spaces or a missing dash: "abcd efgh" → "ABCD-EFGH". */
 export function normalizeInvitationCode(raw: string): string {

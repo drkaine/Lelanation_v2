@@ -1,3 +1,5 @@
+import { escapeHtml } from './allowedUserLinks'
+
 /**
  * Sanitizes HTML for build notes (WYSIWYG output).
  * Allowlist: b, strong, i, em, u, ul, ol, li, br, p, span.notes-entity
@@ -6,14 +8,6 @@
 const ALLOWED_TAGS = new Set(['b', 'strong', 'i', 'em', 'u', 'ul', 'ol', 'li', 'br', 'p', 'span'])
 const VOID_TAGS = new Set(['br'])
 const ALLOWED_ENTITY_TYPES = new Set(['item', 'rune', 'summoner', 'spell', 'skill', 'shard'])
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-}
 
 function escapeAll(html: string): string {
   return escapeHtml(html).replace(/\n/g, '<br>')

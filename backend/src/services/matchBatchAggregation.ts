@@ -150,17 +150,6 @@ async function commitPreparedMatch(prepared: Extract<PreparedMatch, { outcome: "
   await recordAggregatedMatch(prepared.matchId);
 }
 
-export async function aggregateSingleMatchFromNormalized(
-  riotMatchId: string,
-): Promise<{ outcome: "aggregated" | "skipped_not_ready" | "skipped_already_done"; rankFetchEnqueued: number }> {
-  const prepared = await prepareMatchForAggregation(riotMatchId);
-  if (prepared.outcome !== "ready") {
-    return { outcome: prepared.outcome, rankFetchEnqueued: prepared.rankFetchEnqueued };
-  }
-  await commitPreparedMatch(prepared);
-  return { outcome: "aggregated", rankFetchEnqueued: 0 };
-}
-
 /** Applique `fn` sur `items` avec une concurrence bornée, en préservant l'ordre des résultats. */
 async function mapWithConcurrency<T, R>(
   items: T[],

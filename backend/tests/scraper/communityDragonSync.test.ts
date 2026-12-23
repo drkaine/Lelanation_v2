@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { Result } from '../../src/utils/Result.js'
 
 const checkForNewVersion = vi.fn()
-const syncRankedEmblems = vi.fn()
+const syncAll = vi.fn()
+const report = (synced: number) => ({ synced, failed: 0, errors: [] })
 const markStart = vi.fn()
 const markSuccess = vi.fn()
 const markFailure = vi.fn()
@@ -15,11 +16,7 @@ vi.mock('../../src/services/VersionService.js', () => ({
 
 vi.mock('../../src/services/CommunityDragonService.js', () => ({
   CommunityDragonService: class MockCommunityDragonService {
-    syncRankedEmblems = syncRankedEmblems
-    syncScoreboardObjectiveIcons = vi.fn(async () => Result.ok({ synced: 0, failed: 0, errors: [] }))
-    syncMinimapPingIcons = vi.fn(async () => Result.ok({ synced: 0, failed: 0, errors: [] }))
-    syncMapPlannerAssets = vi.fn(async () => Result.ok({ synced: 0, failed: 0, errors: [] }))
-    syncKaynHudImages = vi.fn(async () => Result.ok({ synced: 0, failed: 0, errors: [] }))
+    syncAll = syncAll
   },
 }))
 
@@ -51,7 +48,18 @@ describe('runCommunityDragonSyncOnce', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.resetModules()
-    syncRankedEmblems.mockResolvedValue(Result.ok({ synced: 1, failed: 0, errors: [] }))
+    syncAll.mockResolvedValue(
+      Result.ok({
+        ...report(1),
+        groups: {
+          rankedEmblems: report(1),
+          objectiveIcons: report(0),
+          pingIcons: report(0),
+          mapPlanner: report(0),
+          kaynHud: report(0),
+        },
+      })
+    )
   })
 
   test('skips sync when game version unchanged', async () => {
@@ -64,7 +72,7 @@ describe('runCommunityDragonSyncOnce', () => {
     const result = await runCommunityDragonSyncOnce()
 
     expect(result).toMatchObject({ ok: true, synced: 0, failed: 0, updated: false })
-    expect(syncRankedEmblems).not.toHaveBeenCalled()
+    expect(syncAll).not.toHaveBeenCalled()
     expect(markSuccess).toHaveBeenCalled()
   })
 
@@ -73,7 +81,7 @@ describe('runCommunityDragonSyncOnce', () => {
     const result = await runCommunityDragonSyncOnce({ force: true })
 
     expect(result).toMatchObject({ ok: true, updated: true })
-    expect(syncRankedEmblems).toHaveBeenCalled()
+    expect(syncAll).toHaveBeenCalled()
     expect(checkForNewVersion).not.toHaveBeenCalled()
   })
 })

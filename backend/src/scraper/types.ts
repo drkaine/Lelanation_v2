@@ -58,9 +58,3 @@ export interface PatchJson {
   summaryImage?: PatchSummaryImage;
   entities: EntityChanges[];
 }
-
-export interface ParseContext {
-  currentCategory: EntityCategory | null;
-  currentEntity: string | null;
-  currentSubCategory: string | null;
-}

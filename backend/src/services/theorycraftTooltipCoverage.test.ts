@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
-import { readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { setDefaultResultOrder } from 'node:dns'
 import { test } from 'node:test'
+import { asyncPool } from '../poller/utils/asyncPool.js'
+import { fetchJson } from '../utils/httpFetch.js'
 import { theorycraftTooltipTestUtils } from './TheorycraftDataBuilderService.js'
 
 const {
@@ -10,7 +11,24 @@ const {
   inferSpellSlotIndex,
 } = theorycraftTooltipTestUtils
 
-const CACHE_DIR = join(process.cwd(), 'data/theorycraft-cache')
+const DDRAGON = 'https://ddragon.leagueoflegends.com'
+const CDRAGON_CHARACTERS = 'https://raw.communitydragon.org/latest/game/data/characters'
+
+/** Données du patch en cours : ce test demande le réseau (lancé à la main, hors gate). */
+async function fetchLiveChampionBins(): Promise<Map<string, Record<string, unknown>>> {
+  setDefaultResultOrder('ipv4first') // CommunityDragon répond très lentement en IPv6
+  const [version] = await fetchJson<string[]>(`${DDRAGON}/api/versions.json`)
+  const { data } = await fetchJson<{ data: Record<string, unknown> }>(
+    `${DDRAGON}/cdn/${version}/data/en_US/champion.json`
+  )
+  const ids = Object.keys(data).map((id) => id.toLowerCase())
+  const results = await asyncPool(12, ids, (id) =>
+    fetchJson<Record<string, unknown>>(`${CDRAGON_CHARACTERS}/${id}/${id}.bin.json`)
+  )
+  const failed = results.filter((entry) => entry.error).map((entry) => entry.item)
+  assert.deepEqual(failed, [], 'champion bins not downloaded')
+  return new Map(results.map((entry) => [entry.item, entry.result!]))
+}
 
 function collectBinSpells(championBin: Record<string, unknown>): Array<{
   scriptName: string
@@ -31,14 +49,12 @@ function asObject(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
 }
 
-test('all cached champion bins resolve spell calculations used in tooltips', () => {
-  const binFiles = readdirSync(CACHE_DIR).filter((name) => name.startsWith('cdragon-bin-') && name.endsWith('.json'))
-  assert.ok(binFiles.length > 100, `expected many bin files, got ${binFiles.length}`)
+test('all live champion bins resolve spell calculations used in tooltips', async () => {
+  const bins = await fetchLiveChampionBins()
+  assert.ok(bins.size > 100, `expected many champion bins, got ${bins.size}`)
 
   const failures: string[] = []
-  for (const file of binFiles) {
-    const championId = file.replace('cdragon-bin-', '').replace('.json', '')
-    const championBin = JSON.parse(readFileSync(join(CACHE_DIR, file), 'utf-8')) as Record<string, unknown>
+  for (const [championId, championBin] of bins) {
     for (const { scriptName, spell } of collectBinSpells(championBin)) {
       const calculations = asObject(spell.mSpellCalculations)
       if (Object.keys(calculations).length === 0) continue
@@ -66,10 +82,7 @@ test('all cached champion bins resolve spell calculations used in tooltips', () 
     'kindred/kindredpassivemanager:qmarkbonus',
     'kindred/kindredpassivemanager:wmarkbonus',
     'kindred/kindredpassivemanager:emarkbonus',
-    'ksante/ksantep:percenthealthdamage',
     'lulu/luluw:totalms',
-    'zaahen/zaahenpassive:revivepercentcalc',
-    'zaahen/zaahenpassive:percentbonusadcalc',
     'zed/zedpassive:totaldamage',
     'zilean/heightenedlearning:totalxp',
   ])

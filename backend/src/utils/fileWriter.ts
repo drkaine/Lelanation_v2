@@ -61,39 +61,6 @@ export async function writePatchImage(
 }
 
 /**
- * Read existing patch JSON file
- */
-export async function readPatchJson(filePath: string): Promise<PatchJson | null> {
-  try {
-    const content = await fs.readFile(filePath, 'utf-8');
-    return JSON.parse(content) as PatchJson;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      return null;
-    }
-    throw error;
-  }
-}
-
-/**
- * List all patch files in a directory
- */
-export async function listPatchFiles(dir: string): Promise<string[]> {
-  try {
-    const entries = await fs.readdir(dir, { withFileTypes: true });
-    return entries
-      .filter(e => e.isFile() && e.name.endsWith('.json'))
-      .map(e => e.name)
-      .sort();
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      return [];
-    }
-    throw error;
-  }
-}
-
-/**
  * Check if a patch file already exists
  */
 export async function patchFileExists(
